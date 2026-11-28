@@ -7,7 +7,7 @@ public class Shooter {
     // Original test values. Velocity is motor encoder ticks/second, not wheel RPM.
     // Motor/encoder scale and PIDF tuning come later.
     public static double TARGET_VELOCITY = 1400;
-    public static double IDLE_POWER = 0.50;
+    public static double IDLE_VELOCITY = 700;
     private final DcMotorEx flywheelMotor;
 
     public Shooter(HardwareMap hardwareMap) {
@@ -15,13 +15,13 @@ public class Shooter {
         flywheelMotor = hardwareMap.get(DcMotorEx.class, "flyWheelMotor");
         flywheelMotor.setPower(0);
         flywheelMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
-        flywheelMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        flywheelMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
     }
 
     public void idle() {
-        // Power-based idle does not guarantee a specific RPM.
-        setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
-        flywheelMotor.setPower(IDLE_POWER);
+        //runs flywheel at half velocity while "off" to reduce spin up time.
+        setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
+        flywheelMotor.setVelocity(IDLE_VELOCITY);
     }
 
     public void shoot() {

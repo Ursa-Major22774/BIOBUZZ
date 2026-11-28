@@ -191,15 +191,15 @@ public abstract class Test extends OpMode {
 
     private void showTurretTelemetry() {
         telemetry.addData("Turret", turret.getStatus());
-        telemetry.addData("Turret encoder (ticks)", turret.getEncoderTicks());
-        telemetry.addData("Turret delta (ticks/loop)", turret.getDeltaTicks());
+        //telemetry.addData("Turret encoder (ticks)", turret.getEncoderTicks());
+        //telemetry.addData("Turret delta (ticks/loop)", turret.getDeltaTicks());
         telemetry.addData("Turret servo power", turret.getPower());
-        telemetry.addData("Turret LEFT limit", turret.getLeftLimit() == null ? "NOT SET" : turret.getLeftLimit());
-        telemetry.addData("Turret RIGHT limit", turret.getRightLimit() == null ? "NOT SET" : turret.getRightLimit());
+        //telemetry.addData("Turret LEFT limit", turret.getLeftLimit() == null ? "NOT SET" : turret.getLeftLimit());
+        //telemetry.addData("Turret RIGHT limit", turret.getRightLimit() == null ? "NOT SET" : turret.getRightLimit());
         telemetry.addData("Turret limits", turret.limitsReady() ? "ACTIVE without LB" : "SETUP REQUIRED");
-        telemetry.addData("Turret full turn (ticks)", Turret.TICKS_PER_TURRET_REVOLUTION);
-        telemetry.addData("Turret FORWARD count", turret.getForwardReferenceTicks() == null
-                ? "NOT SET" : turret.getForwardReferenceTicks());
+        //telemetry.addData("Turret full turn (ticks)", Turret.TICKS_PER_TURRET_REVOLUTION);
+        /*telemetry.addData("Turret FORWARD count", turret.getForwardReferenceTicks() == null
+                ? "NOT SET" : turret.getForwardReferenceTicks());*/
         Double turretAngle = turret.getAngleDegrees();
         if (turretAngle == null) telemetry.addData("Turret angle (deg)", "SET FORWARD WITH LB + B");
         else telemetry.addData("Turret angle (deg)", "%.2f", turretAngle);
