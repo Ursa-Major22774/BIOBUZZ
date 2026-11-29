@@ -6,6 +6,7 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Limelight;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
@@ -161,6 +162,7 @@ public abstract class Test extends OpMode {
         telemetry.addData("Alliance", getAlliance());
         showPreAimTelemetry();
         showTurretTelemetry();
+        showLLTelemetry();
         telemetry.addData("Flywheel", flushing ? "OFF (flush)" : shooting ? "SHOOT" : "IDLE");
         telemetry.addData("Shoot target (ticks/s)", shooting ? Shooter.TARGET_VELOCITY : 0);
         telemetry.addData("Flywheel measured (ticks/s)", shooter.getVelocity());
@@ -189,7 +191,14 @@ public abstract class Test extends OpMode {
         telemetry.update();
     }
 
+    private void showLLTelemetry() {
+        telemetry.addData("Tx", Limelight.pullTx());
+        telemetry.addData("Ty", Limelight.pullTy());
+        telemetry.addData("Botpose", Limelight.pullbotpose());
+    }
+
     private void showTurretTelemetry() {
+        telemetry.addData("Selected Target", getPreAimTarget());
         telemetry.addData("Turret", turret.getStatus());
         //telemetry.addData("Turret encoder (ticks)", turret.getEncoderTicks());
         //telemetry.addData("Turret delta (ticks/loop)", turret.getDeltaTicks());

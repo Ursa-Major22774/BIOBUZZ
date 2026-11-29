@@ -9,14 +9,14 @@ import org.firstinspires.ftc.teamcode.resources.FieldTarget;
 
 @TeleOp(name = "BIOBUZZ Blue", group = "BIOBUZZ")
 public class BlueTeleOp extends Test {
-    // Selected red CELL points from the team's visualizer. Not a live CELL-state estimate.
+    // Selected blue CELL points from the team's visualizer. Not a live CELL-state estimate.
     // Pivot offset is the team's approximate measurement: 4 in forward, centered laterally.
     private static final FieldTarget BLUE_LOW_Y_CELL = new FieldTarget(
             "BLUE lower-Y CELL (84.18, 58.87)", 84.18, 58.87, 4.0, 0.0);
     private static final FieldTarget BLUE_HIGH_Y_CELL = new FieldTarget(
             "BLUE higher-Y CELL (84.18, 85.21)", 84.18, 85.21, 4.0, 0.0);
     // The screenshot's (22.34, 71.03) is a point ON the horizontal split line,
-    // not a CELL target. Robot center Y selects an approach within the RED alliance.
+    // not a CELL target. Robot center Y selects an approach within the BLUE alliance.
     public static final double CELL_SPLIT_Y_IN = 71.03;
     public static final double CELL_SWITCH_HYSTERESIS_IN = 2.0;
     private final FieldSideTargetSelector cellSelector = new FieldSideTargetSelector(

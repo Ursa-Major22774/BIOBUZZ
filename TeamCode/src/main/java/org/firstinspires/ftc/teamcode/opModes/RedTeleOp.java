@@ -28,7 +28,7 @@ public class RedTeleOp extends Test {
 
     @Override
     protected Pose getFieldStartPose() {
-        return PoseFactory.degrees().of(30.7228246331, 62.7353389114, 0);
+        return PoseFactory.degrees().of(30.7, 62.7, 0);
     }
 
     @Override
