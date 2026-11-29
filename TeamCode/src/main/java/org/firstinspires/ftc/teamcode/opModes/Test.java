@@ -20,6 +20,7 @@ public abstract class Test extends OpMode {
     private Shooter shooter;
     private Follower follower;
     private Turret turret;
+    private Limelight limelight;
     private boolean previousX;
     private boolean previousY;
     private boolean previousA;
@@ -44,6 +45,7 @@ public abstract class Test extends OpMode {
         shooter.stop();
         intake = new Intake(hardwareMap);
         intake.stop();
+        limelight = new Limelight(hardwareMap);
         turret = new Turret(hardwareMap);
         turret.sampleEncoder(intake.getTurretEncoderTicks());
         previousX = false;
@@ -159,10 +161,13 @@ public abstract class Test extends OpMode {
             }
         }
 
+        limelight.recordResults();
+
         telemetry.addData("Alliance", getAlliance());
         showPreAimTelemetry();
-        showTurretTelemetry();
+        //showTurretTelemetry();
         showLLTelemetry();
+        telemetry.addLine("     /// CONTROL TELEMETRY ///     ");
         telemetry.addData("Flywheel", flushing ? "OFF (flush)" : shooting ? "SHOOT" : "IDLE");
         telemetry.addData("Shoot target (ticks/s)", shooting ? Shooter.TARGET_VELOCITY : 0);
         telemetry.addData("Flywheel measured (ticks/s)", shooter.getVelocity());
@@ -178,9 +183,10 @@ public abstract class Test extends OpMode {
         if (intake != null) intake.stop();
         if (transfer != null) transfer.stop();
         if (follower != null) follower.stop();
+        limelight.stop();
     }
-
     private void showInitTelemetry() {
+        telemetry.addLine("     /// INITIALIZATION TELEMETRY ///     ");
         telemetry.addData("Alliance", getAlliance());
         telemetry.addData("Status", "Initialized - press PLAY to start flywheel idle");
         telemetry.addData("Flywheel", "OFF");
@@ -192,23 +198,25 @@ public abstract class Test extends OpMode {
     }
 
     private void showLLTelemetry() {
-        telemetry.addData("Tx", Limelight.pullTx());
-        telemetry.addData("Ty", Limelight.pullTy());
-        telemetry.addData("Botpose", Limelight.pullbotpose());
+        telemetry.addLine("     /// LIMELIGHT TELEMETRY ///     ");
+        telemetry.addData("Tx", limelight.pullTx());
+        telemetry.addData("Ty", limelight.pullTy());
+        telemetry.addData("Botpose", limelight.pullbotpose());
+        telemetry.addData("Pipeline", limelight.pullPipeline());
     }
 
     private void showTurretTelemetry() {
-        telemetry.addData("Selected Target", getPreAimTarget());
+        telemetry.addLine("     /// TURRET TELEMETRY ///     ");
         telemetry.addData("Turret", turret.getStatus());
-        //telemetry.addData("Turret encoder (ticks)", turret.getEncoderTicks());
-        //telemetry.addData("Turret delta (ticks/loop)", turret.getDeltaTicks());
+        telemetry.addData("Turret encoder (ticks)", turret.getEncoderTicks());
+        telemetry.addData("Turret delta (ticks/loop)", turret.getDeltaTicks());
         telemetry.addData("Turret servo power", turret.getPower());
-        //telemetry.addData("Turret LEFT limit", turret.getLeftLimit() == null ? "NOT SET" : turret.getLeftLimit());
-        //telemetry.addData("Turret RIGHT limit", turret.getRightLimit() == null ? "NOT SET" : turret.getRightLimit());
+        telemetry.addData("Turret LEFT limit", turret.getLeftLimit() == null ? "NOT SET" : turret.getLeftLimit());
+        telemetry.addData("Turret RIGHT limit", turret.getRightLimit() == null ? "NOT SET" : turret.getRightLimit());
         telemetry.addData("Turret limits", turret.limitsReady() ? "ACTIVE without LB" : "SETUP REQUIRED");
-        //telemetry.addData("Turret full turn (ticks)", Turret.TICKS_PER_TURRET_REVOLUTION);
-        /*telemetry.addData("Turret FORWARD count", turret.getForwardReferenceTicks() == null
-                ? "NOT SET" : turret.getForwardReferenceTicks());*/
+        telemetry.addData("Turret full turn (ticks)", Turret.TICKS_PER_TURRET_REVOLUTION);
+        telemetry.addData("Turret FORWARD count", turret.getForwardReferenceTicks() == null
+                ? "NOT SET" : turret.getForwardReferenceTicks());
         Double turretAngle = turret.getAngleDegrees();
         if (turretAngle == null) telemetry.addData("Turret angle (deg)", "SET FORWARD WITH LB + B");
         else telemetry.addData("Turret angle (deg)", "%.2f", turretAngle);
@@ -250,10 +258,12 @@ public abstract class Test extends OpMode {
         if (fieldReferenceSet && pinpoint != null
                 && pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) {
             updatePreAimTarget(follower.pose(), false);
+            limelight.updatePipeLines(getPreAimTarget().name);
         }
     }
 
     private void showPreAimTelemetry() {
+        telemetry.addLine("     /// PRE-AIM TELEMETRY ///     ");
         if (getPreAimTarget() == null) return;
         Pose pose = follower.pose();
         telemetry.addData("Turret control", turretControl);
