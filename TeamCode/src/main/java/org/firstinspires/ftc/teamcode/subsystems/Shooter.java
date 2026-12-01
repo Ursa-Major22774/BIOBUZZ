@@ -4,24 +4,49 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Shooter {
-    public static double SHOOTER_POWER = 0.5;
-    private final DcMotorEx shooterMotor1;
-    private final DcMotorEx shooterMotor2;
+    // Original test values. Velocity is motor encoder ticks/second, not wheel RPM.
+    // Motor/encoder scale and PIDF tuning come later.
+    public static double TARGET_VELOCITY = 1400;
+    public static double IDLE_VELOCITY = 700;
+    private final DcMotorEx flywheelMotor;
 
     public Shooter(HardwareMap hardwareMap) {
-        shooterMotor1 = hardwareMap.get(DcMotorEx.class, "shooter1");
-        shooterMotor1.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
-        shooterMotor1.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
-        shooterMotor2 = hardwareMap.get(DcMotorEx.class, "shooter2");
-        shooterMotor2.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
-        shooterMotor2.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        // Preserve the exact hardware-map spelling from the saved robot code.
+        flywheelMotor = hardwareMap.get(DcMotorEx.class, "flyWheelMotor");
+        flywheelMotor.setPower(0);
+        flywheelMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
+        flywheelMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
     }
+
+    public void idle() {
+        //runs flywheel at half velocity while "off" to reduce spin up time.
+        setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
+        flywheelMotor.setVelocity(IDLE_VELOCITY);
+    }
+
     public void shoot() {
-        shooterMotor1.setPower(-SHOOTER_POWER);
-        shooterMotor2.setPower(SHOOTER_POWER);
+        // Hub velocity PIDF replaces the old position-based Java calculation.
+        // Use the configured hub coefficients; tuning is a later step.
+        setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
+        flywheelMotor.setVelocity(TARGET_VELOCITY);
     }
+
     public void stop() {
-        shooterMotor1.setPower(0);
-        shooterMotor2.setPower(0);
+        setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        flywheelMotor.setPower(0);
+    }
+
+    public double getMotorPower() {
+        return flywheelMotor.getPower();
+    }
+
+    public double getVelocity() {
+        return flywheelMotor.getVelocity();
+    }
+
+    private void setMode(DcMotorEx.RunMode mode) {
+        if (flywheelMotor.getMode() != mode) {
+            flywheelMotor.setMode(mode);
+        }
     }
 }
