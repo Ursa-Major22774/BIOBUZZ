@@ -35,6 +35,7 @@ public class Test extends OpMode {
         telemetry.addData("Does it work?","Huzzah!"); //telemetry update test
         telemetry.addData("Status", "Initialized");
         telemetry.update();
+
     }
     //@Override
     public void start() {
@@ -71,7 +72,7 @@ public class Test extends OpMode {
             shooter.stop();
             telemetry.addData("Shooter T","Shooter Stopped");
         }
-        if (gamepad1.a) {
+        if (gamepad1.dpad_up) {
             arm.raise();
             telemetry.addData("Arm T","Arm Raised");
         } else {
