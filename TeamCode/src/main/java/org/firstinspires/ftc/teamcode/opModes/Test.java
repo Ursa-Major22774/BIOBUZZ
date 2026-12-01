@@ -203,6 +203,7 @@ public abstract class Test extends OpMode {
         telemetry.addData("Ty", limelight.pullTy());
         telemetry.addData("Botpose", limelight.pullbotpose());
         telemetry.addData("Pipeline", limelight.pullPipeline());
+        telemetry.addData("Yaw",limelight.pullYaw());
     }
 
     private void showTurretTelemetry() {
