@@ -1,31 +1,39 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 
+import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 public class Limelight {
     private final Limelight3A limelight;
-    public static double Tx;
-    public static double Ty;
+    private final Turret turret;
+
+    // Camera Calculation Variables
+    public static double Tx; //Horizontal angle offset from LL center.
+    public static double Ty; //Vertical angle offset from LL center.
+    public static double Ta; //How much of the LL's vision the target takes up.
+    public static double DISTANCE_SCALE = 2000; //Used to determine distance using area % decay.
+    public static double trueDistance; //Distance from camera to target in a straight line.
+    public static double xDistance; //Horizontal distance from turret to target.
+    public static double yDistance; //Vertical distance from turret to target.
+    public static double turretPitchAngle;
     public static String Botpose;
     public static int pipeline;
-    public static String selectedTarget;
 
     // Camera Positioning Variables. Rotations in degrees and distances in meters. Perspective of facing robot's front.
     public double LLYaw;
     public double CAMERA_PITCH = -45;
-    public double ROBOT_CENTER_TO_TURRET_CENTER = 0.029749;
-    public double TURRET_RADIUS = 0.1206475;
-    public double LLFrontOffset;
-    public double LLRightOffset;
-    public double VERTICAL_OFFSET = 0.337357;
+    public double HORIZONTAL_OFFSET = 0.029749; //Camera has a slight offset from Turret center.
+    public double TURRET_RADIUS = 0.1206475; //Distance from Turret center to camera lens
+    public double LLFrontOffset; // X Turret - Camera
+    public double LLRightOffset; // Y Turret - Camera
+    public double VERTICAL_OFFSET = -0.337357; // Z Turret - Camera
 
     public Limelight(HardwareMap hardwareMap) {
+        turret = new Turret(hardwareMap);
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         pipeline = 0;
         limelight.pipelineSwitch(0);
@@ -37,21 +45,34 @@ public class Limelight {
         if (result == null) {
             Tx = -1;
             Ty = -1;
+            Ta = 0;
             Botpose = "Invalid";
+            return; //Avoid invalid results in calculations
         } else if (result.isValid()) {
             Pose3D botpose = result.getBotpose();
             Tx = result.getTx();
             Ty = result.getTy();
+            Ta = result.getTa();
             Botpose = botpose.toString();
         }
+        calculateOffsets();
+        calculateDistances();
+        calculateDesiredPitch();
     }
 
-    public void CalculateOffsets() {
-        LLYaw = 0; //Call from turret once we identify where that is
-        LLFrontOffset = (ROBOT_CENTER_TO_TURRET_CENTER + (Math.sin(LLYaw)*TURRET_RADIUS);
-        LLRightOffset = Math.cos(LLYaw)*TURRET_RADIUS;
+    public void calculateOffsets() {
+        LLYaw = turret.getAngleDegrees();
+        LLFrontOffset = (Math.sin(Math.toRadians(LLYaw))*TURRET_RADIUS);
+        LLRightOffset = (Math.cos(Math.toRadians(LLYaw))*TURRET_RADIUS)+HORIZONTAL_OFFSET;
     }
-
+    public void calculateDistances() {
+        trueDistance = (DISTANCE_SCALE/Ta);
+        xDistance = trueDistance*Math.cos(Math.toRadians(Ty+CAMERA_PITCH));
+        yDistance = trueDistance*Math.sin(Math.toRadians(Ty+CAMERA_PITCH));
+    }
+    public void calculateDesiredPitch() {
+        turretPitchAngle = Math.toDegrees(Math.atan(yDistance/xDistance));
+    }
     public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red |
         //Update limelight pipeline to target the selected pre aim target.
         if (preAimTarget.equals("BLUE_HIGH_Y_CELL")) {
@@ -71,11 +92,21 @@ public class Limelight {
         public double pullTy () {
             return Ty;
         }
-        public String pullbotpose () {
+        public double pullTa() {
+            return Ta;
+        }
+        public String pullBotpose() {
             return Botpose;
         }
         public int pullPipeline() {
             return pipeline;
+        }
+        public double[] pullDistances() {
+            double[] distanceArray = {trueDistance, xDistance, yDistance};
+            return distanceArray;
+        }
+        public double pullPitchAngle() {
+            return turretPitchAngle;
         }
         public void stop () {
             limelight.stop();
