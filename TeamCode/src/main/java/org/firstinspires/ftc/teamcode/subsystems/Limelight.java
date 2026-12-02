@@ -5,13 +5,11 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
-import org.firstinspires.ftc.teamcode.subsystems.Turret;
 
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 public class Limelight {
     private final Limelight3A limelight;
-    private Turret turret;
     public static double Tx;
     public static double Ty;
     public static String Botpose;
@@ -21,14 +19,13 @@ public class Limelight {
     // Camera Positioning Variables. Rotations in degrees and distances in meters. Perspective of facing robot's front.
     public double LLYaw;
     public double CAMERA_PITCH = -45;
-    public double TURRET_TO_CAMERA_OFFSET = 0.008647;
-    public double TURRET_RADIUS = 0.1209;
+    public double ROBOT_CENTER_TO_TURRET_CENTER = 0.029749;
+    public double TURRET_RADIUS = 0.1206475;
     public double LLFrontOffset;
     public double LLRightOffset;
-    public double VERTICAL_OFFSET = 0.102229;
+    public double VERTICAL_OFFSET = 0.337357;
 
     public Limelight(HardwareMap hardwareMap) {
-        turret = new Turret(hardwareMap);
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         pipeline = 0;
         limelight.pipelineSwitch(0);
@@ -36,7 +33,6 @@ public class Limelight {
     }
 
     public void recordResults() {
-        calculateOffsets();
         LLResult result = limelight.getLatestResult();
         if (result == null) {
             Tx = -1;
@@ -50,12 +46,10 @@ public class Limelight {
         }
     }
 
-    public void calculateOffsets() {
-        if (turret.getAngleDegrees() != null) {
-            LLYaw = turret.getAngleDegrees();
-            LLFrontOffset = -((Math.sin(LLYaw) * TURRET_RADIUS) - (Math.sin(LLYaw) * TURRET_TO_CAMERA_OFFSET));
-            LLRightOffset = -((Math.cos(LLYaw) * TURRET_RADIUS) - (Math.cos(LLYaw) * TURRET_TO_CAMERA_OFFSET));
-        }
+    public void CalculateOffsets() {
+        LLYaw = 0; //Call from turret once we identify where that is
+        LLFrontOffset = (ROBOT_CENTER_TO_TURRET_CENTER + (Math.sin(LLYaw)*TURRET_RADIUS);
+        LLRightOffset = Math.cos(LLYaw)*TURRET_RADIUS;
     }
 
     public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red |
@@ -79,9 +73,6 @@ public class Limelight {
         }
         public String pullbotpose () {
             return Botpose;
-        }
-        public double pullYaw(){
-            return LLYaw;
         }
         public int pullPipeline() {
             return pipeline;
