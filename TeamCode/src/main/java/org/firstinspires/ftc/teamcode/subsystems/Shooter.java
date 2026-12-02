@@ -7,7 +7,7 @@ public class Shooter {
     // Original test values. Velocity is motor encoder ticks/second, not wheel RPM.
     // Motor/encoder scale and PIDF tuning come later.
     public static double TARGET_VELOCITY = 1400;
-    public static double IDLE_VELOCITY = 700;
+    public static double IDLE_VELOCITY = 0;
     private final DcMotorEx flywheelMotor;
 
     public Shooter(HardwareMap hardwareMap) {

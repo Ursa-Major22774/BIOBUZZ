@@ -55,24 +55,30 @@ public class Limelight {
             Ta = result.getTa();
             Botpose = botpose.toString();
         }
+        kinematics();
+    }
+
+    //Kinematics
+    public void kinematics() {
         calculateOffsets();
         calculateDistances();
         calculateDesiredPitch();
     }
-
     public void calculateOffsets() {
         LLYaw = turret.getAngleDegrees();
         LLFrontOffset = (Math.sin(Math.toRadians(LLYaw))*TURRET_RADIUS);
         LLRightOffset = (Math.cos(Math.toRadians(LLYaw))*TURRET_RADIUS)+HORIZONTAL_OFFSET;
     }
     public void calculateDistances() {
-        trueDistance = (DISTANCE_SCALE/Ta);
-        xDistance = trueDistance*Math.cos(Math.toRadians(Ty+CAMERA_PITCH));
-        yDistance = trueDistance*Math.sin(Math.toRadians(Ty+CAMERA_PITCH));
+        trueDistance = (DISTANCE_SCALE/Ta); // Cam-Tag in a line.
+        xDistance = (trueDistance*Math.cos(Math.toRadians(Ty+CAMERA_PITCH)))+LLFrontOffset; // Turret-Tag Horizontal.
+        yDistance = (trueDistance*Math.sin(Math.toRadians(Ty+CAMERA_PITCH)))+VERTICAL_OFFSET; // Turret-Tag Vertical.
     }
     public void calculateDesiredPitch() {
-        turretPitchAngle = Math.toDegrees(Math.atan(yDistance/xDistance));
+        turretPitchAngle = Math.toDegrees(Math.atan(yDistance/xDistance)); // The angle that the turret top should be raised to.
     }
+
+    //Pipeline tracking
     public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red |
         //Update limelight pipeline to target the selected pre aim target.
         if (preAimTarget.equals("BLUE_HIGH_Y_CELL")) {
