@@ -9,7 +9,6 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 public class Limelight {
     private final Limelight3A limelight;
-    private final Turret turret;
 
     // Camera Calculation Variables
     public static double Tx; //Horizontal angle offset from LL center.
@@ -33,7 +32,6 @@ public class Limelight {
     public double VERTICAL_OFFSET = -0.337357; // Z Turret - Camera
 
     public Limelight(HardwareMap hardwareMap) {
-        turret = new Turret(hardwareMap);
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         LLPipeline = 0;
         limelight.pipelineSwitch(0);
@@ -55,9 +53,7 @@ public class Limelight {
             Ta = result.getTa();
             Botpose = botpose.toString();
         }
-        if (turret.getAngleDegrees()!=null) {
-            kinematics();
-        }
+        kinematics();
     }
 
     //Kinematics
@@ -67,11 +63,8 @@ public class Limelight {
         calculateDesiredPitch();
     }
     public void calculateOffsets() {
-        if (turret.getAngleDegrees()!=null) {
-            LLYaw = turret.getAngleDegrees();
-            LLFrontOffset = (Math.sin(Math.toRadians(LLYaw)) * TURRET_RADIUS);
-            LLRightOffset = (Math.cos(Math.toRadians(LLYaw)) * TURRET_RADIUS) + HORIZONTAL_OFFSET;
-        }
+        LLFrontOffset = (Math.sin(Math.toRadians(LLYaw)) * TURRET_RADIUS);
+        LLRightOffset = (Math.cos(Math.toRadians(LLYaw)) * TURRET_RADIUS) + HORIZONTAL_OFFSET;
     }
     public void calculateDistances() {
         trueDistance = (DISTANCE_SCALE/Ta); // Cam-Tag in a line in meters.
@@ -118,6 +111,9 @@ public class Limelight {
         }
         public double pullPitchAngle() {
             return turretPitchAngle;
+        }
+        public void implantTurretAngle(double turretAngle) {
+            LLYaw = turretAngle;
         }
         public void stop () {
             limelight.stop();

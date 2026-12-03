@@ -71,7 +71,6 @@ public abstract class Test extends OpMode {
     @Override
     public void init_loop() {
         shooter.stop();
-        turret.stop();
         turret.sampleEncoder(intake.getTurretEncoderTicks());
         captureTurretReference();
         follower.update(); // Only the follower updates the Pinpoint localizer.
@@ -161,7 +160,9 @@ public abstract class Test extends OpMode {
                 transfer.stop();
             }
         }
-
+        if (turret.getAngleDegrees()!=null) {
+            limelight.implantTurretAngle(turret.getAngleDegrees());
+        }
         limelight.recordResults();
 
         telemetry.addData("Alliance", getAlliance());
@@ -202,6 +203,7 @@ public abstract class Test extends OpMode {
         telemetry.addLine("     /// LIMELIGHT TELEMETRY ///     ");
         //
         telemetry.addData("Turret Angle", turret.getAngleDegrees());
+        telemetry.addData
         //
         telemetry.addData("Tx", limelight.pullTx());
         telemetry.addData("Ty", limelight.pullTy());
