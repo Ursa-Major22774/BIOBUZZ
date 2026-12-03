@@ -8,12 +8,16 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.pedropathing.utils.Timer;
 import com.pedropathing.paths.Path;
-import static com.pedropathing.api.Paths.*;
+
 import org.firstinspires.ftc.teamcode.pedro.Constants;
-import com.pedropathing.paths.curves.bezier.BezierCurve;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Transfer;
+
 @Autonomous
-public class RedAutoSelf extends OpMode {
+public class RedFull extends OpMode {
     private Follower follower;
+    private Intake intake; //Initialize the intake
+    private Transfer transfer; //Initialize the transfer
     private Timer pathTimer; //Creates a timer
 
     private PathState currentState = PathState.DRIVE_TO_GARDEN; //Declaring which state to start with will need to change to SHOOT state
@@ -81,8 +85,7 @@ public class RedAutoSelf extends OpMode {
 
     @Override
     public void start() {
-        setState(PathState.DRIVE_TO_GARDEN);
-        // follower.follow(path1());
+        setState(PathState.DRIVE_TO_GARDEN); //Setting the starting state or case
     }
 
     private void setState(PathState newState) {
@@ -92,17 +95,22 @@ public class RedAutoSelf extends OpMode {
 
     @Override
     public void loop() {
-        telemetry.addData("Auto timer", pathTimer);
+        pathTimer.seconds(); //Setting path timer in seconds
+        telemetry.addData("Auto timer", pathTimer.get());
         telemetry.addData("Current State", currentState);
         follower.update();
 
         switch (currentState) {
             case DRIVE_TO_GARDEN:
-                follower.follow(path1());
+                intake.intake(); //Turning on the intake
+                transfer.transfer(); //Turning on the transfer
+                follower.follow(path1()); //follow path 1
+                intake.stop(); //Stop the intake
+                transfer.stop(); //Stop the transfer
                 setState(PathState.DRIVE_TO_GARDEN_WAIT);
                 break;
             case DRIVE_TO_GARDEN_WAIT:
-                if (!follower.isBusy()) {
+                if (!follower.isBusy()) { //Case is checking that that the follower is not busy and moves to next moving state. Make sure the IF statement is in a separate case
                     setState(PathState.DRIVE_ALMOST_UNDER);
                 }
                 break;
