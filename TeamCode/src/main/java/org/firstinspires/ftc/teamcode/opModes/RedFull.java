@@ -49,7 +49,7 @@ public class RedFull extends OpMode {
     private final Pose point2Start = poseFactory.of(9.5, 8.5, 180);
     private final Pose point2 = poseFactory.of(70, 31.0516, 90);
     private final Pose point3Start = poseFactory.of(70, 31.0516, 90);
-    private final Pose point3 = poseFactory.of(44.59, 110, 90);
+    private final Pose point3 = poseFactory.of(44.59, 105, 90);
     private final Pose point3Control1 = poseFactory.of(73.4665, 135, 0);
     private final Pose point4 = poseFactory.of(44.59, 120, 90);
     private final Pose point5 = poseFactory.of(7.5, 117.2371, 90);
@@ -95,22 +95,22 @@ public class RedFull extends OpMode {
 
     @Override
     public void loop() {
-        pathTimer.seconds(); //Setting path timer in seconds
-        telemetry.addData("Auto timer", pathTimer.get());
+         //Setting path timer in seconds
+        telemetry.addData("Auto timer", pathTimer.seconds());
         telemetry.addData("Current State", currentState);
         follower.update();
 
         switch (currentState) {
             case DRIVE_TO_GARDEN:
-                intake.intake(); //Turning on the intake
-                transfer.transfer(); //Turning on the transfer
+                intake.intake();
+                transfer.transfer();
                 follower.follow(path1()); //follow path 1
-                intake.stop(); //Stop the intake
-                transfer.stop(); //Stop the transfer
+                intake.stop();
+                transfer.stop();
                 setState(PathState.DRIVE_TO_GARDEN_WAIT);
                 break;
             case DRIVE_TO_GARDEN_WAIT:
-                if (!follower.isBusy()) { //Case is checking that that the follower is not busy and moves to next moving state. Make sure the IF statement is in a separate case
+                if (!follower.isBusy()) { //Case is checking that the follower is not busy and moves to next moving state. Make sure the IF statement is in a separate case
                     setState(PathState.DRIVE_ALMOST_UNDER);
                 }
                 break;
