@@ -203,7 +203,7 @@ public abstract class Test extends OpMode {
         telemetry.addLine("     /// LIMELIGHT TELEMETRY ///     ");
         //
         telemetry.addData("Turret Angle", turret.getAngleDegrees());
-        telemetry.addData
+        telemetry.addData("FRT",turret.getForwardReferenceTicks());
         //
         telemetry.addData("Tx", limelight.pullTx());
         telemetry.addData("Ty", limelight.pullTy());

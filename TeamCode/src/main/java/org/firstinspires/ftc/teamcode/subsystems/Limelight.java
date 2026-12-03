@@ -76,7 +76,7 @@ public class Limelight {
     }
 
     //Pipeline tracking
-    public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red | -1 = You done messed up.
+    public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red |
         //Update limelight pipeline to target the selected pre aim target.
 
         if ("BLUE_HIGH_Y_CELL".equals(preAimTarget)) {
