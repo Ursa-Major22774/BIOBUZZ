@@ -15,7 +15,7 @@ public class Limelight {
     public static double Tx; //Horizontal angle offset from LL center.
     public static double Ty; //Vertical angle offset from LL center.
     public static double Ta; //How much of the LL's vision the target takes up.
-    public static double DISTANCE_SCALE = 2000; //Used to determine distance using area % decay.
+    public static double DISTANCE_SCALE = 2.106906; //Used to determine distance using area % decay.
     public static double trueDistance; //Distance from camera to target in a straight line.
     public static double xDistance; //Horizontal distance from turret to target.
     public static double yDistance; //Vertical distance from turret to target.
@@ -74,7 +74,7 @@ public class Limelight {
         }
     }
     public void calculateDistances() {
-        trueDistance = (DISTANCE_SCALE/Ta); // Cam-Tag in a line.
+        trueDistance = (DISTANCE_SCALE/Ta); // Cam-Tag in a line in meters.
         xDistance = (trueDistance*Math.cos(Math.toRadians(Ty+CAMERA_PITCH)))+LLFrontOffset; // Turret-Tag Horizontal.
         yDistance = (trueDistance*Math.sin(Math.toRadians(Ty+CAMERA_PITCH)))+VERTICAL_OFFSET; // Turret-Tag Vertical.
     }
@@ -94,9 +94,6 @@ public class Limelight {
             LLPipeline = 2;
         } else if ("RED_LOW_Y_CELL".equals(preAimTarget)) {
             LLPipeline = 3;
-        } else {
-            LLPipeline = -1;
-            return;
         }
         limelight.pipelineSwitch(LLPipeline);
     }
@@ -113,7 +110,7 @@ public class Limelight {
             return Botpose;
         }
         public int pullPipeline() {
-            return LLPipeline;
+            return limelight.getStatus().getPipelineIndex();
         }
         public double[] pullDistances() {
             double[] distanceArray = {trueDistance, xDistance, yDistance};

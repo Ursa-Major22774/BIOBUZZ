@@ -86,6 +86,7 @@ public abstract class Test extends OpMode {
         }
         previousPoseA = gamepad1.a;
         updateTargetSelection();
+        showTurretTelemetry();
         showInitTelemetry();
     }
 
@@ -165,7 +166,7 @@ public abstract class Test extends OpMode {
 
         telemetry.addData("Alliance", getAlliance());
         showPreAimTelemetry();
-        //showTurretTelemetry();
+        showTurretTelemetry();
         showLLTelemetry();
         telemetry.addLine("     /// CONTROL TELEMETRY ///     ");
         telemetry.addData("Flywheel", flushing ? "OFF (flush)" : shooting ? "SHOOT" : "IDLE");
@@ -199,14 +200,18 @@ public abstract class Test extends OpMode {
 
     private void showLLTelemetry() {
         telemetry.addLine("     /// LIMELIGHT TELEMETRY ///     ");
-        telemetry.addData("Target Name", getPreAimTarget().name);
+        //
+        telemetry.addData("Turret Angle", turret.getAngleDegrees());
+        //
         telemetry.addData("Tx", limelight.pullTx());
         telemetry.addData("Ty", limelight.pullTy());
         telemetry.addData("Ta", limelight.pullTa());
         telemetry.addData("Botpose", limelight.pullBotpose());
         telemetry.addData("Pipeline", limelight.pullPipeline());
         double[] distancesArray = limelight.pullDistances();
-        telemetry.addData("Distances (t,x,y)", distancesArray[0]);
+        telemetry.addData("True Distance", distancesArray[0]);
+        telemetry.addData("X Distance", distancesArray[1]);
+        telemetry.addData("Y Distance", distancesArray[2]);
         telemetry.addData("Pitch Angle", limelight.pullPitchAngle());
     }
 
@@ -263,6 +268,8 @@ public abstract class Test extends OpMode {
         if (fieldReferenceSet && pinpoint != null
                 && pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) {
             updatePreAimTarget(follower.pose(), false);
+        }
+        if (getPreAimTarget().name != null) {
             limelight.updatePipeLines(getPreAimTarget().name);
         }
     }
