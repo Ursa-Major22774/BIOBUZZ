@@ -11,9 +11,9 @@ public class RedTeleOp extends Test {
     // Selected red CELL points from the team's visualizer. Not a live CELL-state estimate.
     // Pivot offset is the team's approximate measurement: 4 in forward, centered laterally.
     private static final FieldTarget RED_LOW_Y_CELL = new FieldTarget(
-            "RED lower-Y CELL (57.53, 58.87)", 57.53, 58.87, 4.0, 0.0);
+            "RED_LOW_Y_CELL", 57.53, 58.87, 4.0, 0.0);
     private static final FieldTarget RED_HIGH_Y_CELL = new FieldTarget(
-            "RED higher-Y CELL (57.53, 85.21)", 57.53, 85.21, 4.0, 0.0);
+            "RED_HIGH_Y_CELL", 57.53, 85.21, 4.0, 0.0);
     // The screenshot's (22.34, 71.03) is a point ON the horizontal split line,
     // not a CELL target. Robot center Y selects an approach within the RED alliance.
     public static final double CELL_SPLIT_Y_IN = 71.03;

@@ -199,12 +199,14 @@ public abstract class Test extends OpMode {
 
     private void showLLTelemetry() {
         telemetry.addLine("     /// LIMELIGHT TELEMETRY ///     ");
+        telemetry.addData("Target Name", getPreAimTarget().name);
         telemetry.addData("Tx", limelight.pullTx());
         telemetry.addData("Ty", limelight.pullTy());
         telemetry.addData("Ta", limelight.pullTa());
         telemetry.addData("Botpose", limelight.pullBotpose());
         telemetry.addData("Pipeline", limelight.pullPipeline());
-        telemetry.addData("Distances (t,x,y)", limelight.pullDistances());
+        double[] distancesArray = limelight.pullDistances();
+        telemetry.addData("Distances (t,x,y)", distancesArray[0]);
         telemetry.addData("Pitch Angle", limelight.pullPitchAngle());
     }
 

@@ -21,7 +21,7 @@ public class Limelight {
     public static double yDistance; //Vertical distance from turret to target.
     public static double turretPitchAngle;
     public static String Botpose;
-    public static int pipeline;
+    public static int LLPipeline;
 
     // Camera Positioning Variables. Rotations in degrees and distances in meters. Perspective of facing robot's front.
     public double LLYaw;
@@ -35,7 +35,7 @@ public class Limelight {
     public Limelight(HardwareMap hardwareMap) {
         turret = new Turret(hardwareMap);
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        pipeline = 0;
+        LLPipeline = 0;
         limelight.pipelineSwitch(0);
         limelight.start();
     }
@@ -55,7 +55,9 @@ public class Limelight {
             Ta = result.getTa();
             Botpose = botpose.toString();
         }
-        kinematics();
+        if (turret.getAngleDegrees()!=null) {
+            kinematics();
+        }
     }
 
     //Kinematics
@@ -65,9 +67,11 @@ public class Limelight {
         calculateDesiredPitch();
     }
     public void calculateOffsets() {
-        LLYaw = turret.getAngleDegrees();
-        LLFrontOffset = (Math.sin(Math.toRadians(LLYaw))*TURRET_RADIUS);
-        LLRightOffset = (Math.cos(Math.toRadians(LLYaw))*TURRET_RADIUS)+HORIZONTAL_OFFSET;
+        if (turret.getAngleDegrees()!=null) {
+            LLYaw = turret.getAngleDegrees();
+            LLFrontOffset = (Math.sin(Math.toRadians(LLYaw)) * TURRET_RADIUS);
+            LLRightOffset = (Math.cos(Math.toRadians(LLYaw)) * TURRET_RADIUS) + HORIZONTAL_OFFSET;
+        }
     }
     public void calculateDistances() {
         trueDistance = (DISTANCE_SCALE/Ta); // Cam-Tag in a line.
@@ -79,18 +83,22 @@ public class Limelight {
     }
 
     //Pipeline tracking
-    public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red |
+    public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red | -1 = You done messed up.
         //Update limelight pipeline to target the selected pre aim target.
-        if (preAimTarget.equals("BLUE_HIGH_Y_CELL")) {
-            pipeline = 0;
-        } else if (preAimTarget.equals("BLUE_LOW_Y_CELL")) {
-            pipeline = 1;
-        } else if (preAimTarget.equals("RED_HIGH_Y_CELL")) {
-            pipeline = 2;
-        } else if (preAimTarget.equals("RED_LOW_Y_CELL")) {
-            pipeline = 3;
+
+        if ("BLUE_HIGH_Y_CELL".equals(preAimTarget)) {
+            LLPipeline = 0;
+        } else if ("BLUE_LOW_Y_CELL".equals(preAimTarget)) {
+            LLPipeline = 1;
+        } else if ("RED_HIGH_Y_CELL".equals(preAimTarget)) {
+            LLPipeline = 2;
+        } else if ("RED_LOW_Y_CELL".equals(preAimTarget)) {
+            LLPipeline = 3;
+        } else {
+            LLPipeline = -1;
+            return;
         }
-        limelight.pipelineSwitch(pipeline);
+        limelight.pipelineSwitch(LLPipeline);
     }
         public double pullTx () {
             return Tx;
@@ -105,7 +113,7 @@ public class Limelight {
             return Botpose;
         }
         public int pullPipeline() {
-            return pipeline;
+            return LLPipeline;
         }
         public double[] pullDistances() {
             double[] distanceArray = {trueDistance, xDistance, yDistance};
