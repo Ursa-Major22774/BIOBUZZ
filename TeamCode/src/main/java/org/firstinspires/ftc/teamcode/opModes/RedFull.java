@@ -18,6 +18,7 @@ public class RedFull extends OpMode {
     private Follower follower;
     private Intake intake; //Initialize the intake
     private Transfer transfer; //Initialize the transfer
+
     private Timer pathTimer; //Creates a timer
 
     private PathState currentState = PathState.DRIVE_TO_GARDEN; //Declaring which state to start with will need to change to SHOOT state
@@ -45,14 +46,15 @@ public class RedFull extends OpMode {
     //Creating all the poses
     private final PoseFactory poseFactory = PoseFactory.degrees();
     private final Pose start = poseFactory.of(55.147, 8.5, 180);
-    private final Pose path1 = poseFactory.of(9.5, 8.5, 180);
-    private final Pose point2Start = poseFactory.of(9.5, 8.5, 180);
+    private final Pose path1 = poseFactory.of(8.5, 8.5, 180);
+    private final Pose point2Start = poseFactory.of(8.5, 86.5, 90);
     private final Pose point2 = poseFactory.of(70, 31.0516, 90);
     private final Pose point3Start = poseFactory.of(70, 31.0516, 90);
-    private final Pose point3 = poseFactory.of(44.59, 105, 90);
+    private final Pose point3 = poseFactory.of(60, 110, 90);
     private final Pose point3Control1 = poseFactory.of(73.4665, 135, 0);
-    private final Pose point4 = poseFactory.of(44.59, 120, 90);
-    private final Pose point5 = poseFactory.of(7.5, 117.2371, 90);
+    private final Pose point4 = poseFactory.of(60, 125, 90);
+    private final Pose point5 = poseFactory.of(12, 117.2371, 90);
+
 
     //Creating all the paths
     public Path path1() {
@@ -81,6 +83,8 @@ public class RedFull extends OpMode {
         follower = Constants.create(hardwareMap);
         follower.setPose(start); //setting our starting pose
         pathTimer = new Timer(); //Create a new timer
+        intake = new Intake(hardwareMap);
+        transfer = new Transfer(hardwareMap);
     }
 
     @Override
@@ -95,7 +99,7 @@ public class RedFull extends OpMode {
 
     @Override
     public void loop() {
-         //Setting path timer in seconds
+        //Setting path timer in seconds
         telemetry.addData("Auto timer", pathTimer.seconds());
         telemetry.addData("Current State", currentState);
         follower.update();
@@ -105,17 +109,17 @@ public class RedFull extends OpMode {
                 intake.intake();
                 transfer.transfer();
                 follower.follow(path1()); //follow path 1
-                intake.stop();
-                transfer.stop();
                 setState(PathState.DRIVE_TO_GARDEN_WAIT);
                 break;
             case DRIVE_TO_GARDEN_WAIT:
-                if (!follower.isBusy()) { //Case is checking that the follower is not busy and moves to next moving state. Make sure the IF statement is in a separate case
+                if (!follower.isBusy() && pathTimer.seconds() >= 2) { //Case is checking that the follower is not busy and moves to next moving state. Make sure the IF statement is in a separate case
                     setState(PathState.DRIVE_ALMOST_UNDER);
                 }
                 break;
 
             case DRIVE_ALMOST_UNDER:
+                intake.stop();
+                transfer.stop();
                 follower.follow(path2());
                 setState(PathState.DRIVE_ALMOST_UNDER_WAIT);
                 break;
@@ -140,10 +144,14 @@ public class RedFull extends OpMode {
             case FLOWER:
                 follower.follow(path4());
                 setState(PathState.FLOWER_WAIT);
+                intake.intake();
+                transfer.transfer();
                 break;
 
             case FLOWER_WAIT:
-                if (!follower.isBusy()) {
+                if (!follower.isBusy() && pathTimer.seconds() >= 2) {
+                    intake.stop();
+                    transfer.stop();
                     setState(PathState.DRIVE_T0_PARK);
                 }
                 break;
@@ -159,6 +167,7 @@ public class RedFull extends OpMode {
                 }
             case DONE:
                 //This is the end state
+                follower.hold(point5);
                 break;
         }
 

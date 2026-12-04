@@ -186,6 +186,15 @@ public abstract class Test extends OpMode {
         telemetry.addData("Flywheel power", shooter.getMotorPower());
         telemetry.addData("Intake / transfer", flushing ? "REVERSE" : collecting ? "FORWARD" : "OFF");
         telemetry.update();
+
+        if (gamepad1.y){
+            transfer.extend();
+        }
+        if (gamepad1.a){
+            transfer.retract();
+        }
+
+
     }
 
     @Override
