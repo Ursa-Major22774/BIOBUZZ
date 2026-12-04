@@ -15,7 +15,7 @@ public class Transfer {
     public void extend() {
         flowerRamp.setPower(0.5);
         ElapsedTime timer = new ElapsedTime();
-        while (timer.seconds() <= 1.2){
+        while (timer.seconds() <= 0.85){
 
         }
         flowerRamp.setPower(0);
@@ -24,7 +24,7 @@ public class Transfer {
     public void retract() {
         flowerRamp.setPower(-0.5);
         ElapsedTime timer = new ElapsedTime();
-        while (timer.seconds() <= 1.2){
+        while (timer.seconds() <= 0.85){
 
         }
         flowerRamp.setPower(0);

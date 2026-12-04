@@ -1,5 +1,8 @@
 package org.firstinspires.ftc.teamcode.opModes;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import com.qualcomm.hardware.limelightvision.LLResult;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
@@ -11,6 +14,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.resources.FieldTarget;
+import org.firstinspires.ftc.teamcode.resources.VisionAim;
 
 /** Shared controls for RedTeleOp and BlueTeleOp; not selectable by itself. */
 public abstract class Test extends OpMode {
@@ -25,13 +29,19 @@ public abstract class Test extends OpMode {
     private boolean previousY;
     private boolean previousA;
     private boolean previousB;
-    private boolean previousPoseA;
     private boolean fieldReferenceSet;
     private GoBildaPinpointDriver pinpoint;
     private String preAimMessage;
     private Double requestedBearing;
     private boolean previousRightBumper;
     private String turretControl = "INIT - STOPPED";
+    private final VisionAim visionAim = new VisionAim();
+    private FieldTarget selectedVisionTarget;
+    private SharedPreferences turretCalibration;
+    private boolean capturedLeft, capturedRight;
+    // Forward-mark distances, with observed direction: LEFT decreases encoder counts.
+    private static final int DEFAULT_LEFT_OFFSET = -14836;
+    private static final int DEFAULT_RIGHT_OFFSET = 8489;
 
     //testing
     private double pitchangle = 0;
@@ -59,12 +69,16 @@ public abstract class Test extends OpMode {
         transfer.stop();
         follower = Constants.create(hardwareMap);
         follower.stop();
-        previousPoseA = gamepad1.a;
         previousRightBumper = gamepad1.right_bumper;
+        // Ignore v1 calibration, which used the opposite encoder signs.
+        turretCalibration = hardwareMap.appContext.getSharedPreferences("turret-forward-calibration-v2", Context.MODE_PRIVATE);
+        capturedLeft = capturedRight = false;
+        visionAim.reset();
+        selectedVisionTarget = null;
         fieldReferenceSet = false;
         if (getFieldStartPose() != null) updatePreAimTarget(getFieldStartPose(), true);
         preAimMessage = getPreAimTarget() == null ? "NO ALLIANCE TARGET CONFIGURED"
-                : "INIT: at known start, tap A without LB to set field pose";
+                : "INIT: place at known start; field pose sets automatically when READY";
         if (getFieldStartPose() != null) {
             pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, Constants.localizerConfig.name.get());
         }
@@ -74,20 +88,19 @@ public abstract class Test extends OpMode {
     @Override
     public void init_loop() {
         shooter.stop();
+        turret.stop();
         turret.sampleEncoder(intake.getTurretEncoderTicks());
         captureTurretReference();
         follower.update(); // Only the follower updates the Pinpoint localizer.
-        if (getFieldStartPose() != null) {
+        if (!fieldReferenceSet && getFieldStartPose() != null) {
             if (pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) {
                 follower.setPose(getFieldStartPose());
                 fieldReferenceSet = true;
                 updatePreAimTarget(getFieldStartPose(), true);
                 preAimMessage = "FIELD POSE SET - keep chassis at start until PLAY";
-            } else preAimMessage = "Pinpoint not READY; remain still, then tap A again";
+            } else preAimMessage = "WAITING FOR PINPOINT READY - remain still at start";
         }
-        previousPoseA = gamepad1.a;
         updateTargetSelection();
-        showTurretTelemetry();
         showInitTelemetry();
     }
 
@@ -100,7 +113,10 @@ public abstract class Test extends OpMode {
         previousA = gamepad1.a;
         previousB = gamepad1.b;
         previousRightBumper = gamepad1.right_bumper;
-        turret.referenceForward();
+        turret.sampleEncoder(intake.getTurretEncoderTicks());
+        turret.referenceStartingForward(
+                turretCalibration.getInt("leftOffset", DEFAULT_LEFT_OFFSET),
+                turretCalibration.getInt("rightOffset", DEFAULT_RIGHT_OFFSET));
     }
 
     @Override
@@ -117,6 +133,19 @@ public abstract class Test extends OpMode {
                 && gamepad1.y && !previousY && !gamepad1.x && !gamepad1.a && !gamepad1.b;
         if (captureLeft) turret.saveLeftLimit();
         if (captureRight) turret.saveRightLimit();
+        capturedLeft |= captureLeft;
+        capturedRight |= captureRight;
+        if (capturedLeft && capturedRight && turret.limitsReady()
+                && turret.getForwardReferenceTicks() != null) {
+            long leftOffset = (long) turret.getLeftLimit() - turret.getForwardReferenceTicks();
+            long rightOffset = (long) turret.getRightLimit() - turret.getForwardReferenceTicks();
+            if (Math.abs(leftOffset) <= Integer.MAX_VALUE && Math.abs(rightOffset) <= Integer.MAX_VALUE
+                    && leftOffset * rightOffset < 0) {
+                turretCalibration.edit().putInt("leftOffset", (int) leftOffset)
+                        .putInt("rightOffset", (int) rightOffset).apply();
+                capturedLeft = capturedRight = false;
+            }
+        }
         previousX = gamepad1.x;
         previousY = gamepad1.y;
         boolean flushing = gamepad1.dpad_down;
@@ -129,13 +158,17 @@ public abstract class Test extends OpMode {
                 -gamepad1.right_stick_x * turnMultiplier);
         follower.update();
         updateTargetSelection();
+        if (turret.getAngleDegrees() != null) limelight.implantTurretAngle(turret.getAngleDegrees());
+        limelight.recordResults();
         requestedBearing = null;
         if (gamepad1.right_bumper && !previousRightBumper) turret.retryPreAim();
         previousRightBumper = gamepad1.right_bumper;
         if (flushing) {
+            visionAim.reset();
             turretControl = "FLUSH - STOPPED";
             turret.stop();
         } else if (turretLeft || turretRight || setup || !gamepad1.right_bumper) {
+            visionAim.reset();
             // D-pad and setup always override pre-aim. Release RB stops tracking.
             turretControl = setup ? "SETUP JOG" : turretLeft || turretRight
                     ? "D-PAD MANUAL OVERRIDE" : "RB RELEASED - NOT TRACKING";
@@ -164,33 +197,23 @@ public abstract class Test extends OpMode {
             }
         }
 
-        if (turret.getAngleDegrees()!=null) {
-            limelight.implantTurretAngle(turret.getAngleDegrees());
-            turret.aimAtDegrees(limelight.requestAdjustment());
-        }
-        limelight.recordResults();
-
         limelight.setPitchServo(pitchangle);
-        if (gamepad1.a) {
+        if (gamepad1.a && !setup) {
             pitchangle += 0.1;
         }
 
         telemetry.addData("Alliance", getAlliance());
         showPreAimTelemetry();
-        showTurretTelemetry();
-        showLLTelemetry();
-        telemetry.addLine("     /// CONTROL TELEMETRY ///     ");
+        showVisionDetectionTelemetry();
         telemetry.addData("Flywheel", flushing ? "OFF (flush)" : shooting ? "SHOOT" : "IDLE");
-        telemetry.addData("Shoot target (ticks/s)", shooting ? Shooter.TARGET_VELOCITY : 0);
-        telemetry.addData("Flywheel measured (ticks/s)", shooter.getVelocity());
-        telemetry.addData("Flywheel power", shooter.getMotorPower());
         telemetry.addData("Intake / transfer", flushing ? "REVERSE" : collecting ? "FORWARD" : "OFF");
+        if (setup) showSetupTelemetry();
         telemetry.update();
 
-        if (gamepad1.y){
+        if (gamepad1.y && !setup){
             transfer.extend();
         }
-        if (gamepad1.a){
+        if (gamepad1.a && !setup){
             transfer.retract();
         }
 
@@ -204,60 +227,42 @@ public abstract class Test extends OpMode {
         if (intake != null) intake.stop();
         if (transfer != null) transfer.stop();
         if (follower != null) follower.stop();
-        limelight.stop();
+        if (limelight != null) limelight.stop();
     }
     private void showInitTelemetry() {
-        telemetry.addLine("     /// INITIALIZATION TELEMETRY ///     ");
         telemetry.addData("Alliance", getAlliance());
-        telemetry.addData("Status", "Initialized - press PLAY to start flywheel idle");
+        telemetry.addData("Field reference", fieldReferenceSet ? "SET" : "WAITING FOR PINPOINT");
+        telemetry.addData("Pinpoint", pinpoint == null ? "NOT CONFIGURED" : pinpoint.getDeviceStatus());
+        Pose start = getFieldStartPose();
+        if (start != null) telemetry.addData("Place at X / Y / heading", "%.0f / %.0f / %.0f deg",
+                start.x(), start.y(), Math.toDegrees(start.heading()));
+        telemetry.addLine("Align turret FORWARD mark; keep chassis still until PLAY");
         telemetry.addData("Flywheel", "OFF");
-        telemetry.addData("Flywheel power", shooter.getMotorPower());
-        showPreAimTelemetry();
-        showTurretTelemetry();
-        telemetry.addLine("LT: intake + transfer | RT: shoot | D-pad down: flush");
+        showVisionDetectionTelemetry();
+        if (gamepad1.left_bumper) showSetupTelemetry();
         telemetry.update();
     }
 
-    private void showLLTelemetry() {
-        telemetry.addLine("     /// LIMELIGHT TELEMETRY ///     ");
-        //
-        telemetry.addData("Turret Angle", turret.getAngleDegrees());
-        telemetry.addData("FRT",turret.getForwardReferenceTicks());
-        //
-        telemetry.addData("Tx", limelight.pullTx());
-        telemetry.addData("Ty", limelight.pullTy());
-        telemetry.addData("Ta", limelight.pullTa());
-        telemetry.addData("Botpose", limelight.pullBotpose());
-        telemetry.addData("Pipeline", limelight.pullPipeline());
-        double[] distancesArray = limelight.pullDistances();
-        telemetry.addData("True Distance", distancesArray[0]);
-        telemetry.addData("X Distance", distancesArray[1]);
-        telemetry.addData("Y Distance", distancesArray[2]);
-        telemetry.addData("Intended Pitch Angle", limelight.pullPitchAngle());
-        telemetry.addData("Pitch Servo Angle", limelight.pullPitchServoPosition());
+    private void showVisionDetectionTelemetry() {
+        int pipeline = limelight.pullPipeline();
+        telemetry.addData("Limelight pipeline", pipeline < 0 ? "WAITING FOR DATA" : pipeline);
+        telemetry.addData("AprilTag detected", limelight.pullAprilTagStatus());
     }
 
-    private void showTurretTelemetry() {
-        telemetry.addLine("     /// TURRET TELEMETRY ///     ");
-        telemetry.addData("Turret", turret.getStatus());
-        telemetry.addData("Turret encoder (ticks)", turret.getEncoderTicks());
-        telemetry.addData("Turret delta (ticks/loop)", turret.getDeltaTicks());
-        telemetry.addData("Turret servo power", turret.getPower());
-        telemetry.addData("Turret LEFT limit", turret.getLeftLimit() == null ? "NOT SET" : turret.getLeftLimit());
-        telemetry.addData("Turret RIGHT limit", turret.getRightLimit() == null ? "NOT SET" : turret.getRightLimit());
-        telemetry.addData("Turret limits", turret.limitsReady() ? "ACTIVE without LB" : "SETUP REQUIRED");
-        telemetry.addData("Turret full turn (ticks)", Turret.TICKS_PER_TURRET_REVOLUTION);
-        telemetry.addData("Turret FORWARD count", turret.getForwardReferenceTicks() == null
-                ? "NOT SET" : turret.getForwardReferenceTicks());
-        Double turretAngle = turret.getAngleDegrees();
-        if (turretAngle == null) telemetry.addData("Turret angle (deg)", "SET FORWARD WITH LB + B");
-        else telemetry.addData("Turret angle (deg)", "%.2f", turretAngle);
-        telemetry.addData("Turret unwind target", turret.isUnwinding() ? turret.getUnwindTarget() : "NONE");
-        telemetry.addLine("Hold D-pad at a limit: unwind one turn; release D-pad: STOP");
-        telemetry.addLine("Turret: hold LB + D-pad L/R to setup jog (bypasses limits)");
-        telemetry.addLine("At physical LEFT reference, release D-pad; LB + A: load saved range");
-        telemetry.addLine("Shooter straight along chassis FRONT: release D-pad; LB + B: set forward zero");
-        telemetry.addLine("Release D-pad; hold LB + tap X: save LEFT | Y: save RIGHT");
+    private void showSetupTelemetry() {
+        Pose pose = follower.pose();
+        telemetry.addData("Robot X / Y / heading", "%.1f / %.1f / %.1f deg",
+                pose.x(), pose.y(), Math.toDegrees(pose.heading()));
+        telemetry.addData("Encoder / LEFT / RIGHT", "%s / %s / %s",
+                turret.getEncoderTicks(), turret.getLeftLimit(), turret.getRightLimit());
+        telemetry.addData("Forward count / angle", "%s / %s",
+                turret.getForwardReferenceTicks(), turret.getAngleDegrees());
+        telemetry.addData("Turret power", "%.2f", turret.getPower());
+        telemetry.addData("Pipeline requested / returned", "%d / %d",
+                limelight.getRequestedPipeline(), limelight.pullPipeline());
+        telemetry.addData("Vision", limelight.getVisionStatus());
+        telemetry.addData("Tx", "%.1f deg", limelight.pullTx());
+        telemetry.addLine("LB + D-pad: jog | release D-pad, LB + X: LEFT / Y: RIGHT");
     }
 
     private void captureTurretReference() {
@@ -275,15 +280,40 @@ public abstract class Test extends OpMode {
         if (target == null || !fieldReferenceSet || pinpoint == null
                 || pinpoint.getDeviceStatus() != GoBildaPinpointDriver.DeviceStatus.READY) {
             turret.stop();
+            visionAim.reset();
             preAimMessage = target == null ? "NO ALLIANCE TARGET CONFIGURED"
-                    : !fieldReferenceSet ? "BLOCKED - set field pose with A during INIT"
+                    : !fieldReferenceSet ? "BLOCKED - wait for automatic field reference during INIT"
                     : "BLOCKED - PINPOINT NOT READY";
             return;
         }
         Pose pose = follower.pose();
         requestedBearing = target.relativeBearingDegrees(pose.x(), pose.y(), pose.heading());
-        turret.aimAtDegrees(requestedBearing);
-        preAimMessage = "POSE PRE-AIM ONLY - CELL STATE UNCONFIRMED";
+        Double angle = turret.getAngleDegrees();
+        long now = System.currentTimeMillis();
+        LLResult scene = limelight.getSceneResult();
+        if (scene != null) {
+            visionAim.reportDetection(now, scene.getTimestamp(), !scene.getFiducialResults().isEmpty());
+        }
+        if (angle != null) {
+            visionAim.sample(now, angle, Math.toDegrees(pose.heading()));
+            LLResult result = limelight.getAimResult();
+            if (result != null) {
+                long captureTime = result.getControlHubTimeStamp() - Math.round(
+                        result.getCaptureLatency() + result.getTargetingLatency() + result.getParseLatency());
+                visionAim.observe(now, captureTime, result.getTimestamp(), result.getTx());
+            }
+        }
+        if (visionAim.active(now)) {
+            requestedBearing = visionAim.bearing(now, Math.toDegrees(pose.heading()));
+            turret.aimAtDegrees(requestedBearing);
+            preAimMessage = "LIMELIGHT AIM";
+        } else if (visionAim.noTagConfirmed(now)) {
+            turret.aimAtDegrees(requestedBearing);
+            preAimMessage = "ODOMETRY - NO TAG CONFIRMED";
+        } else {
+            turret.stop();
+            preAimMessage = "HOLD - WAITING FOR VISION / LOSS CONFIRMATION";
+        }
     }
 
     private void updateTargetSelection() {
@@ -291,35 +321,22 @@ public abstract class Test extends OpMode {
                 && pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) {
             updatePreAimTarget(follower.pose(), false);
         }
-        if (getPreAimTarget().name != null) {
-            limelight.updatePipeLines(getPreAimTarget().name);
+        FieldTarget target = getPreAimTarget();
+        if (target != selectedVisionTarget) {
+            visionAim.reset();
+            selectedVisionTarget = target;
         }
+        limelight.updatePipeLines(target == null ? null : target.name);
     }
 
     private void showPreAimTelemetry() {
-        telemetry.addLine("     /// PRE-AIM TELEMETRY ///     ");
-        if (getPreAimTarget() == null) return;
-        Pose pose = follower.pose();
-        telemetry.addData("Turret control", turretControl);
-        telemetry.addData("Turret state", turret.getStatus());
-        telemetry.addData("Turret power", "%.3f", turret.getPower());
-        telemetry.addData("Turret fault", turret.getFault() == null ? "NONE" : turret.getFault());
-        if (turret.getLastPreAimFault() != null) {
-            telemetry.addData("Last pre-aim fault", turret.getLastPreAimFault());
-        }
-        telemetry.addData("Field reference", fieldReferenceSet ? "SET" : "NOT SET - INIT + A (no LB)");
-        telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
-        telemetry.addData("Robot X / Y / heading", "%.2f / %.2f / %.1f deg",
-                pose.x(), pose.y(), Math.toDegrees(pose.heading()));
-        telemetry.addData("Selected pre-aim target", getPreAimTarget().name);
-        telemetry.addData("CELL selection", getPreAimSelectionRule());
-        telemetry.addData("Pre-aim", preAimMessage);
-        if (requestedBearing != null) telemetry.addData("Requested turret bearing (deg)", "%.2f", requestedBearing);
-        if (turret.getAimTargetDegrees() != null) {
-            telemetry.addData("Turret target / actual / error", "%.2f / %.2f / %.2f deg",
-                    turret.getAimTargetDegrees(), turret.getAngleDegrees(), turret.getAimErrorDegrees());
-        }
-        telemetry.addLine("Hold RB: red pre-aim | D-pad: manual override | release RB: stop");
-        telemetry.addLine("CELL state unconfirmed; feeding remains manual");
+        FieldTarget target = getPreAimTarget();
+        telemetry.addData("Target", target == null ? "NONE" : target.name);
+        telemetry.addData("Localization", !fieldReferenceSet ? "FIELD REFERENCE NOT SET"
+                : pinpoint == null ? "NOT CONFIGURED" : pinpoint.getDeviceStatus());
+        telemetry.addData("Aim", "RB HELD - PRE-AIM REQUESTED".equals(turretControl)
+                ? preAimMessage : turretControl);
+        telemetry.addData("Turret", turret.getStatus());
+        if (turret.getFault() != null) telemetry.addData("FAULT", turret.getFault());
     }
 }

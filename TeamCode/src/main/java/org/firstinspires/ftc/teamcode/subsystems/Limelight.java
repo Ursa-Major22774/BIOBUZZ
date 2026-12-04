@@ -11,6 +11,13 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 public class Limelight {
     private final Limelight3A limelight;
     private final Servo pitchServo;
+    private LLResult latest;
+    private LLResult scene;
+    private int requestedPipeline = -1;
+    private int sentPipeline = -1;
+    private long switchTime;
+    private long lastSwitchAttempt;
+    private String visionStatus = "WAITING FOR TARGET";
 
     // Camera Calculation Variables
     public static double Tx; //Horizontal angle offset from LL center.
@@ -35,8 +42,8 @@ public class Limelight {
 
     public Limelight(HardwareMap hardwareMap) {
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        LLPipeline = 0;
-        limelight.pipelineSwitch(0);
+        LLPipeline = -1;
+        limelight.setPollRateHz(100);
         limelight.start();
         pitchServo = hardwareMap.get(Servo.class, "pitchServo");
         pitchServo.setPosition(0);
@@ -44,21 +51,43 @@ public class Limelight {
 
     public void recordResults() {
         LLResult result = limelight.getLatestResult();
-        if (result == null) {
-            Tx = -1;
-            Ty = -1;
-            Ta = 0;
-            Botpose = "Invalid";
-            return; //Avoid invalid results in calculations
-        } else if (result.isValid()) {
-            Pose3D botpose = result.getBotpose();
-            Tx = result.getTx();
-            Ty = result.getTy();
-            Ta = result.getTa();
-            Botpose = botpose.toString();
+        latest = null;
+        scene = null;
+        Tx = Ty = Double.NaN;
+        Ta = 0;
+        Botpose = "Unavailable";
+        trueDistance = xDistance = yDistance = turretPitchAngle = Double.NaN;
+        if (result == null) { visionStatus = "NO RESULT"; return; }
+        if (requestedPipeline < 0 || sentPipeline != requestedPipeline
+                || result.getPipelineIndex() != requestedPipeline) {
+            visionStatus = "WAITING FOR MATCHING PIPELINE"; return;
         }
+        double latency = result.getCaptureLatency() + result.getTargetingLatency() + result.getParseLatency();
+        long age = result.getStaleness();
+        if (!Double.isFinite(latency) || latency < 0 || age < 0 || age + latency > 200
+                || result.getControlHubTimeStamp() - latency <= switchTime) {
+            visionStatus = "STALE / PRE-SWITCH FRAME"; return;
+        }
+        scene = result;
+        if (!result.isValid() || result.getFiducialResults().isEmpty()
+                || !Double.isFinite(result.getTx()) || !Double.isFinite(result.getTy())
+                || !Double.isFinite(result.getTa()) || result.getTa() <= 0) {
+            visionStatus = "NO VALID APRILTAG"; return;
+        }
+        latest = result;
+        Tx = result.getTx(); Ty = result.getTy(); Ta = result.getTa();
+        Pose3D botpose = result.getBotpose();
+        Botpose = botpose == null ? "Unavailable" : botpose.toString();
+        visionStatus = "VALID - PIPELINE FILTERS MUST MATCH CELL";
         kinematics();
     }
+
+    public LLResult getAimResult() { return latest; }
+    /** Fresh result from the selected pipeline, including frames with no tags. */
+    public LLResult getSceneResult() { return scene; }
+    public String getVisionStatus() { return visionStatus; }
+    public int getRequestedPipeline() { return requestedPipeline; }
+    public int getResultPipeline() { return latest == null ? -1 : latest.getPipelineIndex(); }
 
     //Kinematics
     public void kinematics() {
@@ -76,23 +105,36 @@ public class Limelight {
         yDistance = (trueDistance*Math.sin(Math.toRadians(Ty+CAMERA_PITCH)))+VERTICAL_OFFSET; // Turret-Tag Vertical.
     }
     public void calculateDesiredPitch() {
-        turretPitchAngle = Math.toDegrees(Math.atan(yDistance/xDistance)); // The angle that the turret top should be raised to.
+        turretPitchAngle = Math.toDegrees(Math.atan2(yDistance, xDistance)); // Diagnostic estimate, not ballistic pitch control.
     }
 
     //Pipeline tracking
-    public void updatePipeLines(String preAimTarget) { // | 0 = Top Blue | 1 = Bottom Blue | 2 = Top Red | 3 = Bottom Red |
+    public void updatePipeLines(String preAimTarget) { // Front/audience = lower Y; back = higher Y.
         //Update limelight pipeline to target the selected pre aim target.
 
         if ("BLUE_HIGH_Y_CELL".equals(preAimTarget)) {
-            LLPipeline = 0;
+            requestedPipeline = 1;
         } else if ("BLUE_LOW_Y_CELL".equals(preAimTarget)) {
-            LLPipeline = 1;
+            requestedPipeline = 0;
         } else if ("RED_HIGH_Y_CELL".equals(preAimTarget)) {
-            LLPipeline = 2;
+            requestedPipeline = 3;
         } else if ("RED_LOW_Y_CELL".equals(preAimTarget)) {
-            LLPipeline = 3;
+            requestedPipeline = 2;
+        } else {
+            requestedPipeline = -1;
+            latest = null;
+            return;
         }
-        limelight.pipelineSwitch(LLPipeline);
+        LLPipeline = requestedPipeline;
+        long now = System.currentTimeMillis();
+        if (sentPipeline != requestedPipeline && now - lastSwitchAttempt >= 1000) {
+            latest = null;
+            lastSwitchAttempt = now;
+            if (limelight.pipelineSwitch(requestedPipeline)) {
+                sentPipeline = requestedPipeline;
+                switchTime = System.currentTimeMillis();
+            } else visionStatus = "PIPELINE REQUEST FAILED - RETRYING";
+        }
     }
         public double pullTx () {
             return Tx;
@@ -107,7 +149,16 @@ public class Limelight {
             return Botpose;
         }
         public int pullPipeline() {
-            return limelight.getStatus().getPipelineIndex();
+            LLResult result = limelight.getLatestResult();
+            return result == null ? -1 : result.getPipelineIndex();
+        }
+        /** Raw detection status, independent of whether the frame is accepted for aiming. */
+        public String pullAprilTagStatus() {
+            LLResult result = limelight.getLatestResult();
+            if (result == null) return "NO DATA";
+            long age = result.getStaleness();
+            if (age < 0 || age > 200) return "NO - STALE DATA";
+            return result.isValid() && !result.getFiducialResults().isEmpty() ? "YES" : "NO";
         }
         public double[] pullDistances() {
             double[] distanceArray = {trueDistance, xDistance, yDistance};
@@ -120,13 +171,13 @@ public class Limelight {
             return pitchServo.getPosition();
         }
         public void implantTurretAngle(double turretAngle) {
-            LLYaw = -turretAngle;
+            LLYaw = turretAngle;
         }
         public double requestAdjustment() {
-            return (LLYaw - Tx);
+            return latest == null ? Double.NaN : LLYaw - Tx;
         }
         public void setPitchServo (double pitch) {
-            pitchServo.setPosition(pitch/160);
+            if (Double.isFinite(pitch)) pitchServo.setPosition(Math.max(0, Math.min(1, pitch/160)));
         }
         public void stop () {
             limelight.stop();

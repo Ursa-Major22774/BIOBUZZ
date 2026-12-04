@@ -36,8 +36,8 @@ public class Turret {
     private int encoderTicks;
     private long deltaTicks;
     private boolean hasSample;
-    private Integer leftLimit = 14836;
-    private Integer rightLimit = -8489;
+    private Integer leftLimit;
+    private Integer rightLimit;
     private Integer forwardReferenceTicks;
     private double power;
     private String status = "OFF";
@@ -82,7 +82,6 @@ public class Turret {
     public void saveLeftLimit() {
         if (hasSample) {
             leftLimit = encoderTicks;
-            forwardReferenceTicks = null;
             fault = null;
             stop();
         }
@@ -91,7 +90,6 @@ public class Turret {
     public void saveRightLimit() {
         if (hasSample) {
             rightLimit = encoderTicks;
-            forwardReferenceTicks = null;
             fault = null;
             stop();
         }
@@ -138,6 +136,28 @@ public class Turret {
     }
 
     public Integer getForwardReferenceTicks() { return forwardReferenceTicks; }
+
+    /** Chassis-forward mark must be physically aligned before this call. No motor movement. */
+    public void referenceStartingForward(Integer leftOffset, Integer rightOffset) {
+        stop();
+        if (!hasSample) return;
+        forwardReferenceTicks = encoderTicks;
+        leftLimit = null;
+        rightLimit = null;
+        fault = null;
+        if (leftOffset != null && rightOffset != null
+                && (long) leftOffset * rightOffset < 0) {
+            long left = (long) encoderTicks + leftOffset;
+            long right = (long) encoderTicks + rightOffset;
+            if (left >= Integer.MIN_VALUE && left <= Integer.MAX_VALUE
+                    && right >= Integer.MIN_VALUE && right <= Integer.MAX_VALUE) {
+                leftLimit = (int) left;
+                rightLimit = (int) right;
+            }
+        }
+        status = limitsReady() ? "FORWARD MARK REFERENCED - SAVED LIMITS LOADED"
+                : "FORWARD MARK REFERENCED - CAPTURE BOTH LIMITS";
+    }
 
     public boolean limitsReady() {
         return leftLimit != null && rightLimit != null && !leftLimit.equals(rightLimit);
