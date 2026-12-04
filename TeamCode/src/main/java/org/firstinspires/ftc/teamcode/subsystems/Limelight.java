@@ -3,12 +3,14 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.hardware.Servo;
 
-import org.firstinspires.ftc.teamcode.subsystems.Turret;
+
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 public class Limelight {
     private final Limelight3A limelight;
+    private final Servo pitchServo;
 
     // Camera Calculation Variables
     public static double Tx; //Horizontal angle offset from LL center.
@@ -29,13 +31,15 @@ public class Limelight {
     public double TURRET_RADIUS = 0.1206475; //Distance from Turret center to camera lens
     public double LLFrontOffset; // X Turret - Camera
     public double LLRightOffset; // Y Turret - Camera
-    public double VERTICAL_OFFSET = -0.337357; // Z Turret - Camera
+    public double VERTICAL_OFFSET = -0.337357 - 0.254; // Z Turret - Camera (-Dist from target to goal entrance)
 
     public Limelight(HardwareMap hardwareMap) {
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
         LLPipeline = 0;
         limelight.pipelineSwitch(0);
         limelight.start();
+        pitchServo = hardwareMap.get(Servo.class, "pitchServo");
+        pitchServo.setPosition(0);
     }
 
     public void recordResults() {
@@ -112,8 +116,17 @@ public class Limelight {
         public double pullPitchAngle() {
             return turretPitchAngle;
         }
+        public double pullPitchServoPosition() {
+            return pitchServo.getPosition();
+        }
         public void implantTurretAngle(double turretAngle) {
-            LLYaw = turretAngle;
+            LLYaw = -turretAngle;
+        }
+        public double requestAdjustment() {
+            return (LLYaw - Tx);
+        }
+        public void setPitchServo (double pitch) {
+            pitchServo.setPosition(pitch/160);
         }
         public void stop () {
             limelight.stop();
