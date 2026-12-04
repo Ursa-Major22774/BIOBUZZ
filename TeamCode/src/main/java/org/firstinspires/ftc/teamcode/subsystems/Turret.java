@@ -36,8 +36,8 @@ public class Turret {
     private int encoderTicks;
     private long deltaTicks;
     private boolean hasSample;
-    private Integer leftLimit;
-    private Integer rightLimit;
+    private Integer leftLimit = -8212;
+    private Integer rightLimit = 15113;
     private Integer forwardReferenceTicks;
     private double power;
     private String status = "OFF";

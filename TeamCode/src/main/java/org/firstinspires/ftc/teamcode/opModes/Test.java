@@ -33,6 +33,9 @@ public abstract class Test extends OpMode {
     private boolean previousRightBumper;
     private String turretControl = "INIT - STOPPED";
 
+    //testing
+    private double pitchangle = 0;
+
     protected abstract Alliance getAlliance();
     protected Pose getFieldStartPose() { return null; }
     protected FieldTarget getPreAimTarget() { return null; }
@@ -72,10 +75,9 @@ public abstract class Test extends OpMode {
     public void init_loop() {
         shooter.stop();
         turret.sampleEncoder(intake.getTurretEncoderTicks());
-        captureTurretReference();
+        //captureTurretReference();
         follower.update(); // Only the follower updates the Pinpoint localizer.
-        if (getFieldStartPose() != null && gamepad1.a && !previousPoseA
-                && !gamepad1.left_bumper && !gamepad1.b && !gamepad1.x && !gamepad1.y) {
+        if (getFieldStartPose() != null) {
             if (pinpoint.getDeviceStatus() == GoBildaPinpointDriver.DeviceStatus.READY) {
                 follower.setPose(getFieldStartPose());
                 fieldReferenceSet = true;
@@ -98,6 +100,7 @@ public abstract class Test extends OpMode {
         previousA = gamepad1.a;
         previousB = gamepad1.b;
         previousRightBumper = gamepad1.right_bumper;
+        turret.referenceForward();
     }
 
     @Override
@@ -106,14 +109,14 @@ public abstract class Test extends OpMode {
         boolean turretLeft = gamepad1.dpad_left;
         boolean turretRight = gamepad1.dpad_right;
         boolean setup = gamepad1.left_bumper;
-        captureTurretReference();
+        //captureTurretReference();
         // Capture only while stopped, on a button edge. Limits last for this run.
-        boolean captureLeft = setup && !turretLeft && !turretRight
+        /*boolean captureLeft = setup && !turretLeft && !turretRight
                 && gamepad1.x && !previousX && !gamepad1.y && !gamepad1.a && !gamepad1.b;
         boolean captureRight = setup && !turretLeft && !turretRight
                 && gamepad1.y && !previousY && !gamepad1.x && !gamepad1.a && !gamepad1.b;
         if (captureLeft) turret.saveLeftLimit();
-        if (captureRight) turret.saveRightLimit();
+        if (captureRight) turret.saveRightLimit();*/
         previousX = gamepad1.x;
         previousY = gamepad1.y;
         boolean flushing = gamepad1.dpad_down;
@@ -137,10 +140,10 @@ public abstract class Test extends OpMode {
             turretControl = setup ? "SETUP JOG" : turretLeft || turretRight
                     ? "D-PAD MANUAL OVERRIDE" : "RB RELEASED - NOT TRACKING";
             turret.manual(turretLeft, turretRight, setup);
-        } else {
+        }/* else {
             turretControl = "RB HELD - PRE-AIM REQUESTED";
             updatePreAim();
-        }
+        }*/
 
         // Flush takes priority; each mechanism gets one request per loop.
         if (flushing) {
@@ -160,10 +163,17 @@ public abstract class Test extends OpMode {
                 transfer.stop();
             }
         }
+        if (!shooting && !flushing) {
+            updatePreAim();
+        }
         if (turret.getAngleDegrees()!=null) {
             limelight.implantTurretAngle(turret.getAngleDegrees());
+            turret.aimAtDegrees(limelight.requestAdjustment());
         }
         limelight.recordResults();
+
+        limelight.setPitchServo(pitchangle);
+        limelight.
 
         telemetry.addData("Alliance", getAlliance());
         showPreAimTelemetry();
@@ -214,7 +224,8 @@ public abstract class Test extends OpMode {
         telemetry.addData("True Distance", distancesArray[0]);
         telemetry.addData("X Distance", distancesArray[1]);
         telemetry.addData("Y Distance", distancesArray[2]);
-        telemetry.addData("Pitch Angle", limelight.pullPitchAngle());
+        telemetry.addData("Intended Pitch Angle", limelight.pullPitchAngle());
+        telemetry.addData("Pitch Servo Angle", limelight.pullPitchServoPosition());
     }
 
     private void showTurretTelemetry() {
@@ -240,7 +251,7 @@ public abstract class Test extends OpMode {
         telemetry.addLine("Release D-pad; hold LB + tap X: save LEFT | Y: save RIGHT");
     }
 
-    private void captureTurretReference() {
+    /*private void captureTurretReference() {
         if (gamepad1.left_bumper && !gamepad1.dpad_left && !gamepad1.dpad_right
                 && !gamepad1.x && !gamepad1.y) {
             if (gamepad1.a && !previousA && !gamepad1.b) turret.referenceLeft();
@@ -248,7 +259,7 @@ public abstract class Test extends OpMode {
         }
         previousA = gamepad1.a;
         previousB = gamepad1.b;
-    }
+    }*/
 
     private void updatePreAim() {
         FieldTarget target = getPreAimTarget();
