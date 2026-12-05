@@ -20,6 +20,7 @@ public class RedUp extends OpMode {
     private Transfer transfer; //Initialize the transfer
 
     private Timer pathTimer; //Creates a timer
+    private double counter = 0;
 
     private PathState currentState = PathState.DRIVE_TO_GARDEN; //Declaring which state to start with will need to change to SHOOT state
 
@@ -45,12 +46,12 @@ public class RedUp extends OpMode {
     //Creating all the poses
     private final PoseFactory poseFactory = PoseFactory.degrees();
     private final Pose start = poseFactory.of(55.147, 8.5, 180);
-    private final Pose path1 = poseFactory.of(7.5, 8.5, 180);
-    private final Pose point2Start = poseFactory.of(7.5, 8.5, 180);
+    private final Pose path1 = poseFactory.of(7.4, 8.5, 180);
+    private final Pose point2Start = poseFactory.of(7.4, 8.5, 180);
     private final Pose point2 = poseFactory.of(47.2419, 23.2207, 180);
-    private final Pose point3 = poseFactory.of(10.8691, 42.7388, 151.7815);
+    private final Pose point3 = poseFactory.of(15.8691, 42.7388, 151.7815);
     private final Pose point4 = poseFactory.of(47.24, 23.22, 151.7794);
-    private final Pose point5 = poseFactory.of(10.4548, 95.1201, 117.095);
+    private final Pose point5 = poseFactory.of(15, 90, 117.095);
 
     //Creating all the paths
     public Path path1() {
@@ -101,6 +102,15 @@ public class RedUp extends OpMode {
         follower.update();
 
         switch (currentState) {
+            case SHOOT:
+                
+                if (counter == 0){
+                    setState(PathState.DRIVE_TO_GARDEN);
+                    counter++;
+                } else if (counter == 1) {
+                    setState(PathState.DRIVE_TO_FLOWER);
+                    counter++;
+                }
             case DRIVE_TO_GARDEN:
                 intake.intake();
                 transfer.transfer();
@@ -108,7 +118,7 @@ public class RedUp extends OpMode {
                 setState(PathState.DRIVE_TO_GARDEN_WAIT);
                 break;
             case DRIVE_TO_GARDEN_WAIT:
-                if (!follower.isBusy() && pathTimer.seconds() >= 2) { //Case is checking that the follower is not busy and moves to next moving state. Make sure the IF statement is in a separate case
+                if (!follower.isBusy() && pathTimer.seconds() >= 3) { //Case is checking that the follower is not busy and moves to next moving state. Make sure the IF statement is in a separate case
                     setState(PathState.DRIVE_TO_SHOOT);
                 }
                 break;
@@ -129,32 +139,35 @@ public class RedUp extends OpMode {
             case DRIVE_TO_FLOWER:
                 follower.follow(path3());
                 setState(PathState.DRIVE_TO_FLOWER_WAIT);
-                intake.intake();
-                transfer.transfer();
                 break;
 
             case DRIVE_TO_FLOWER_WAIT:
-                if (!follower.isBusy() && pathTimer.seconds() >= 2) {
+                if (!follower.isBusy()) {
                     setState(PathState.DRIVE_TO_SHOOT_2);
                 }
                 break;
 
-            case DRIVE_TO_SHOOT_2_WAIT:
-                intake.stop();
-                transfer.stop();
+            case DRIVE_TO_SHOOT_2:
                 follower.follow(path4());
-                setState(PathState.DRIVE_T0_PARK);
+                setState(PathState.DRIVE_TO_SHOOT_2_WAIT);
                 break;
 
-            case DRIVE_T0_PARK:
-                if (!follower.isBusy() && pathTimer.seconds() >= 2) {
-                    setState(PathState.DRIVE_TO_PARK_WAIT);
+            case DRIVE_TO_SHOOT_2_WAIT:
+                if (!follower.isBusy()){
+                setState(PathState.DRIVE_T0_PARK);
                 }
                 break;
 
+            case DRIVE_T0_PARK:
+                    follower.follow(path5());
+                    setState(PathState.DRIVE_TO_PARK_WAIT);
+
+                break;
+
             case DRIVE_TO_PARK_WAIT:
-                follower.follow(path5());
-                setState(PathState.DONE);
+               if (!follower.isBusy()) {
+                   setState(PathState.DONE);
+               }
                 break;
 
             case DONE:
