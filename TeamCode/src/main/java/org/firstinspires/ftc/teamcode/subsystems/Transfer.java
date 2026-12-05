@@ -38,10 +38,10 @@ public class Transfer {
     }
 
     public void transfer() {
-        transferMotor.setPower(TRANSFER_POWER);
+        transferMotor.setPower(0.85*TRANSFER_POWER);
     }
     public void flush() {
-        transferMotor.setPower(-TRANSFER_POWER);
+        transferMotor.setPower(-0.75*TRANSFER_POWER);
     }
     public void stop() {
         transferMotor.setPower(0);

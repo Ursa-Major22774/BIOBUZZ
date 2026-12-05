@@ -8,14 +8,14 @@ public class Shooter {
     // goBILDA Yellow Jacket 6000 RPM / 1:1 motor. These are MOTOR shaft units.
     public static final double MOTOR_TICKS_PER_REVOLUTION = 28.0;
     public static final double NOMINAL_MAX_TICKS_PER_SECOND = 6000.0 * MOTOR_TICKS_PER_REVOLUTION / 60.0;
-    public static double TARGET_VELOCITY = 2000; // About 4286 motor RPM; wheel RPM depends on belt ratio.
+    public static double TARGET_VELOCITY = 1580; // About 3536 motor RPM; wheel RPM depends on belt ratio.
     public static double IDLE_VELOCITY = 0;
     // REV Hub velocity PIDF units, NOT power-per-tick gains for a Java setPower controller.
     // F estimate = 32767 / nominal maximum ticks/s. Provisional gains; tune on the robot.
-    public static double VELOCITY_P = 1.17;
+    public static double VELOCITY_P = 7.4;
     public static double VELOCITY_I = 0.0;
     public static double VELOCITY_D = 0.0;
-    public static double VELOCITY_F = 13.0;
+    public static double VELOCITY_F = 16.3;
     public static double READY_TOLERANCE_TICKS_PER_SECOND = 50;
     private static final long READY_DWELL_NANOS = 200000000L;
     private final DcMotorEx flywheelMotor;

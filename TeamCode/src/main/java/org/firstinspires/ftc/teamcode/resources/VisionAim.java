@@ -5,7 +5,8 @@ import java.util.ArrayDeque;
 /** Vision-first aiming; odometry is allowed only after sustained fresh no-tag frames. */
 public final class VisionAim {
     private static final long MAX_AGE_MS = 200;
-    private static final long LOSS_CONFIRM_MS = 1000;
+    private static final long LOSS_CONFIRM_MS = 150;
+    private static final long UNWIND_REACQUIRE_MS = 350;
     private final ArrayDeque<Sample> history = new ArrayDeque<>();
     private double fieldBearing;
     private long correctionTime = Long.MIN_VALUE;
@@ -14,6 +15,8 @@ public final class VisionAim {
     private long lastSceneTime = Long.MIN_VALUE;
     private long missingSince = Long.MIN_VALUE;
     private int missingFrames;
+    private long noTagFramesAfter = Long.MIN_VALUE;
+    private long captureAfter = Long.MIN_VALUE;
     private static final class Sample {
         final long time;
         final double turret, bearing;
@@ -26,6 +29,13 @@ public final class VisionAim {
         lastSceneFrame = Double.NaN;
         lastSceneTime = missingSince = Long.MIN_VALUE;
         missingFrames = 0;
+        noTagFramesAfter = captureAfter = Long.MIN_VALUE;
+    }
+    /** Do not reuse observations from the turn or immediately fall back when the turn ends. */
+    public void beginReacquisition(long now) {
+        reset();
+        captureAfter = now;
+        noTagFramesAfter = now + UNWIND_REACQUIRE_MS;
     }
     /** bearing here is chassis heading, never the odometry-computed CELL bearing. */
     public void sample(long now, double turret, double bearing) {
@@ -39,7 +49,7 @@ public final class VisionAim {
     public void reportDetection(long now, double frame, boolean detected) {
         if (!Double.isFinite(frame) || frame == lastSceneFrame) return;
         lastSceneFrame = frame;
-        if (detected) {
+        if (detected || now < noTagFramesAfter) {
             missingSince = Long.MIN_VALUE;
             missingFrames = 0;
         } else {
@@ -61,7 +71,8 @@ public final class VisionAim {
     /** Team verified: target camera-right gives negative tx; turret angles are positive left. */
     public boolean observe(long now, long captureTime, double frame, double tx) {
         if (!Double.isFinite(frame) || !Double.isFinite(tx) || Math.abs(tx) > 60 || frame == lastFrame
-                || now < captureTime || now - captureTime > MAX_AGE_MS || history.isEmpty()) return false;
+                || captureTime < captureAfter || now < captureTime
+                || now - captureTime > MAX_AGE_MS || history.isEmpty()) return false;
         lastFrame = frame;
         Sample before = null, after = null;
         for (Sample item : history) {

@@ -9,6 +9,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 public class Limelight {
+    // Fixed hood setting: 0.000 = top, 0.770 = bottom. Edit, rebuild, and deploy.
+    public static final double PITCH_SERVO_POSITION = 0.2;
     private final Limelight3A limelight;
     private final Servo pitchServo;
     private LLResult latest;
@@ -26,7 +28,7 @@ public class Limelight {
     public static double DISTANCE_SCALE = 2.106906; //Used to determine distance using area % decay.
     public static double trueDistance; //Distance from camera to target in a straight line.
     public static double xDistance; //Horizontal distance from turret to target.
-    public static double yDistance; //Vertical distance from turret to target.
+    public static final double yDistance = 1.1938; //Vertical distance from turret to target.
     public static double turretPitchAngle;
     public static String Botpose;
     public static int LLPipeline;
@@ -46,7 +48,7 @@ public class Limelight {
         limelight.setPollRateHz(100);
         limelight.start();
         pitchServo = hardwareMap.get(Servo.class, "pitchServo");
-        pitchServo.setPosition(0);
+        holdPitchPosition();
     }
 
     public void recordResults() {
@@ -56,7 +58,7 @@ public class Limelight {
         Tx = Ty = Double.NaN;
         Ta = 0;
         Botpose = "Unavailable";
-        trueDistance = xDistance = yDistance = turretPitchAngle = Double.NaN;
+        trueDistance = xDistance = turretPitchAngle = Double.NaN;
         if (result == null) { visionStatus = "NO RESULT"; return; }
         if (requestedPipeline < 0 || sentPipeline != requestedPipeline
                 || result.getPipelineIndex() != requestedPipeline) {
@@ -102,7 +104,7 @@ public class Limelight {
     public void calculateDistances() {
         trueDistance = (DISTANCE_SCALE/Ta); // Cam-Tag in a line in meters.
         xDistance = (trueDistance*Math.cos(Math.toRadians(Ty+CAMERA_PITCH)))+LLFrontOffset; // Turret-Tag Horizontal.
-        yDistance = (trueDistance*Math.sin(Math.toRadians(Ty+CAMERA_PITCH)))+VERTICAL_OFFSET; // Turret-Tag Vertical.
+        // yDistance is the team's fixed vertical separation; do not overwrite it from vision.
     }
     public void calculateDesiredPitch() {
         turretPitchAngle = Math.toDegrees(Math.atan2(yDistance, xDistance)); // Diagnostic estimate, not ballistic pitch control.
@@ -127,7 +129,12 @@ public class Limelight {
         }
         LLPipeline = requestedPipeline;
         long now = System.currentTimeMillis();
-        if (sentPipeline != requestedPipeline && now - lastSwitchAttempt >= 1000) {
+        LLResult reported = limelight.getLatestResult();
+        boolean acknowledged = reported != null && reported.getStaleness() >= 0
+                && reported.getStaleness() <= 500 && reported.getPipelineIndex() == requestedPipeline;
+        // A successful HTTP request is not proof that the camera is running that pipeline.
+        // Retry at most once per second until fresh results acknowledge the requested index.
+        if ((sentPipeline != requestedPipeline || !acknowledged) && now - lastSwitchAttempt >= 1000) {
             latest = null;
             lastSwitchAttempt = now;
             if (limelight.pipelineSwitch(requestedPipeline)) {
@@ -177,7 +184,14 @@ public class Limelight {
             return latest == null ? Double.NaN : LLYaw + Tx;
         }
         public void setPitchServo (double pitch) {
-            if (Double.isFinite(pitch)) pitchServo.setPosition(Math.max(0, Math.min(1, pitch/160)));
+            if (Double.isFinite(pitch)) setPitchServoPosition(pitch/160);
+        }
+        /** Command normalized servo position; rack geometry must be measured separately. */
+        public void setPitchServoPosition(double position) {
+            if (Double.isFinite(position)) pitchServo.setPosition(Math.max(0, Math.min(0.770, position)));
+        }
+        public void holdPitchPosition() {
+            setPitchServoPosition(PITCH_SERVO_POSITION);
         }
         public void stop () {
             limelight.stop();

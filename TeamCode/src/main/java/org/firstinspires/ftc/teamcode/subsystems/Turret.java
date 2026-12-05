@@ -18,6 +18,8 @@ public class Turret {
     public static final int CALIBRATED_LEFT_TO_RIGHT_TICKS = 23325;
     // Provisional position-control values, separate from full-speed manual jogging.
     public static final double AIM_KP_POWER_PER_DEG = 0.012;
+    // Extra effort only beyond 25 degrees; preserve tuned small-angle behavior.
+    public static final double AIM_LARGE_ERROR_BOOST = 0.008;
     public static final double AIM_MAX_POWER = 1.00;
     // Provisional friction compensation, used only outside the angle tolerance.
     public static final double AIM_MIN_MOVING_POWER = 0.10;
@@ -321,8 +323,11 @@ public class Turret {
             stop();
             return;
         }
-        double effort = Math.max(-AIM_MAX_POWER,
-                Math.min(AIM_MAX_POWER, AIM_KP_POWER_PER_DEG * aimErrorDeg));
+        double magnitude = AIM_KP_POWER_PER_DEG * absoluteError
+                + AIM_LARGE_ERROR_BOOST * Math.max(0, absoluteError - 25.0);
+        // Full-turn travel cruises at full power, then blends back to the fine controller.
+        if (autoUnwinding) magnitude = Math.max(magnitude, Math.max(0, (absoluteError - 10.0) / 25.0));
+        double effort = Math.copySign(Math.min(AIM_MAX_POWER, magnitude), aimErrorDeg);
         if (Math.abs(effort) < AIM_MIN_MOVING_POWER) {
             effort = Math.copySign(AIM_MIN_MOVING_POWER, aimErrorDeg);
         }

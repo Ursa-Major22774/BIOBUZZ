@@ -41,9 +41,10 @@ public abstract class Test extends OpMode {
     // Forward-mark distances, with observed direction: LEFT decreases encoder counts.
     private static final int DEFAULT_LEFT_OFFSET = -14836;
     private static final int DEFAULT_RIGHT_OFFSET = 8489;
-
-    //testing
-    private double pitchangle = 0;
+    private static final double HOOD_POSITION_STEP = 0.01;
+    private double hoodPosition;
+    private boolean previousHoodIncrease;
+    private boolean previousHoodDecrease;
 
     protected abstract Alliance getAlliance();
     protected Pose getFieldStartPose() { return null; }
@@ -58,6 +59,7 @@ public abstract class Test extends OpMode {
         intake = new Intake(hardwareMap);
         intake.stop();
         limelight = new Limelight(hardwareMap);
+        hoodPosition = limelight.pullPitchServoPosition();
         turret = new Turret(hardwareMap);
         turret.sampleEncoder(intake.getTurretEncoderTicks());
         previousX = false;
@@ -105,6 +107,8 @@ public abstract class Test extends OpMode {
     @Override
     public void start() {
         shooter.idle();
+        previousHoodIncrease = gamepad1.right_bumper;
+        previousHoodDecrease = gamepad1.x;
         // Require a new button press after PLAY to capture an endpoint.
         previousX = gamepad1.x;
         previousY = gamepad1.y;
@@ -192,10 +196,7 @@ public abstract class Test extends OpMode {
             }
         }
 
-        limelight.setPitchServo(pitchangle);
-        if (gamepad1.a && !setup) {
-            pitchangle += 0.1;
-        }
+        updateManualHood(setup);
 
         telemetry.addData("Alliance", getAlliance());
         showPreAimTelemetry();
@@ -205,6 +206,9 @@ public abstract class Test extends OpMode {
                 shooter.getTargetVelocity(), shooter.getVelocity());
         if (shooting) telemetry.addData("Flywheel speed", shooter.isAtSpeed() ? "READY" : "SPINNING UP / RECOVERING");
         telemetry.addData("Intake / transfer", flushing ? "REVERSE" : collecting ? "FORWARD" : "OFF");
+        telemetry.addData("Hood position", "%.3f | RB up / X down", hoodPosition);
+        Pose shotPose = follower.pose();
+        telemetry.addData("Shot robot X / Y", "%.1f / %.1f in", shotPose.x(), shotPose.y());
         if (setup) showSetupTelemetry();
         telemetry.update();
 
@@ -216,6 +220,21 @@ public abstract class Test extends OpMode {
         }
 
 
+    }
+
+    private void updateManualHood(boolean setup) {
+        boolean increase = gamepad1.right_bumper;
+        boolean decrease = gamepad1.x;
+        double previousPosition = hoodPosition;
+        if (!setup && increase != decrease) {
+            // Decreasing servo position raises this rack-driven hood.
+            if (increase && !previousHoodIncrease) hoodPosition -= HOOD_POSITION_STEP;
+            if (decrease && !previousHoodDecrease) hoodPosition += HOOD_POSITION_STEP;
+        }
+        hoodPosition = Math.max(0, Math.min(0.770, hoodPosition));
+        if (hoodPosition != previousPosition) limelight.setPitchServoPosition(hoodPosition);
+        previousHoodIncrease = increase;
+        previousHoodDecrease = decrease;
     }
 
     @Override
@@ -291,6 +310,16 @@ public abstract class Test extends OpMode {
         Pose pose = follower.pose();
         Double angle = turret.getAngleDegrees();
         long now = System.currentTimeMillis();
+        if (turret.isAutoUnwinding()) {
+            // The chosen legal encoder target owns the turn; vision resumes after completion.
+            turret.continueAutoUnwind();
+            requestedBearing = turret.getAimTargetDegrees();
+            if (!turret.isAutoUnwinding() && turret.getFault() == null) {
+                visionAim.beginReacquisition(now);
+                preAimMessage = "UNWIND DONE - REACQUIRING LIMELIGHT";
+            } else preAimMessage = "FINISHING 360 UNWIND";
+            return;
+        }
         LLResult scene = limelight.getSceneResult();
         if (scene != null) {
             visionAim.reportDetection(now, scene.getTimestamp(), !scene.getFiducialResults().isEmpty());
@@ -308,10 +337,6 @@ public abstract class Test extends OpMode {
             requestedBearing = visionAim.bearing(now, Math.toDegrees(pose.heading()));
             turret.aimAtDegrees(requestedBearing);
             preAimMessage = "LIMELIGHT AIM";
-        } else if (turret.isAutoUnwinding()) {
-            turret.continueAutoUnwind();
-            requestedBearing = turret.getAimTargetDegrees();
-            preAimMessage = "FINISHING 360 UNWIND";
         } else if (visionAim.noTagConfirmed(now)) {
             requestedBearing = target.relativeBearingDegrees(pose.x(), pose.y(), pose.heading());
             turret.aimAtDegrees(requestedBearing);
