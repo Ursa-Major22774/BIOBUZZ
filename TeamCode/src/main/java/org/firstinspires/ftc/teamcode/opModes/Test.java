@@ -48,6 +48,13 @@ public abstract class Test extends OpMode {
 
     protected abstract Alliance getAlliance();
     protected Pose getFieldStartPose() { return null; }
+    protected String getFieldStartInstructions() { return null; }
+    // Called only during INIT when a selectable start pose changes.
+    protected void resetFieldStartReference() {
+        fieldReferenceSet = false;
+        visionAim.reset();
+        selectedVisionTarget = null;
+    }
     protected FieldTarget getPreAimTarget() { return null; }
     protected void updatePreAimTarget(Pose pose, boolean reset) { }
     protected String getPreAimSelectionRule() { return "Fixed field point"; }
@@ -251,6 +258,7 @@ public abstract class Test extends OpMode {
         telemetry.addData("Field reference", fieldReferenceSet ? "SET" : "WAITING FOR PINPOINT");
         telemetry.addData("Pinpoint", pinpoint == null ? "NOT CONFIGURED" : pinpoint.getDeviceStatus());
         Pose start = getFieldStartPose();
+        if (getFieldStartInstructions() != null) telemetry.addLine(getFieldStartInstructions());
         if (start != null) telemetry.addData("Place at X / Y / heading", "%.0f / %.0f / %.0f deg",
                 start.x(), start.y(), Math.toDegrees(start.heading()));
         telemetry.addLine("Align turret FORWARD mark; keep chassis still until PLAY");

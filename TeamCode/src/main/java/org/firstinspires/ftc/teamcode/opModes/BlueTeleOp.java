@@ -9,6 +9,8 @@ import org.firstinspires.ftc.teamcode.resources.FieldTarget;
 
 @TeleOp(name = "BIOBUZZ Blue", group = "BIOBUZZ")
 public class BlueTeleOp extends Test {
+    private boolean recoveryStart;
+    private boolean previousStartToggle;
     // Selected blue CELL points from the team's visualizer. Not a live CELL-state estimate.
     // Pivot offset is the team's approximate measurement: 4 in forward, centered laterally.
     private static final FieldTarget BLUE_LOW_Y_CELL = new FieldTarget(
@@ -28,7 +30,25 @@ public class BlueTeleOp extends Test {
     @Override
     protected Pose getFieldStartPose() {
         // Opposite alliance side in X; also face +Y toward the hive.
-        return PoseFactory.degrees().of(84, 7, 90);
+        // Original standalone start: return PoseFactory.degrees().of(84, 7, 90);
+        return recoveryStart ? PoseFactory.degrees().of(84, 7, 90) : BlueUp.getParkPose();
+    }
+
+    @Override
+    public void init_loop() {
+        // INIT only: select auto park or the previous known start as the recovery mark.
+        if (gamepad1.dpad_up && !previousStartToggle) {
+            recoveryStart = !recoveryStart;
+            resetFieldStartReference();
+        }
+        previousStartToggle = gamepad1.dpad_up;
+        super.init_loop();
+    }
+
+    @Override
+    protected String getFieldStartInstructions() {
+        return "Start: " + (recoveryStart ? "RECOVERY MARK" : "BLUEUP PARK")
+                + " | INIT D-pad UP: switch start";
     }
 
     @Override

@@ -10,7 +10,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 
 public class Limelight {
     // Fixed hood setting: 0.000 = top, 0.770 = bottom. Edit, rebuild, and deploy.
-    public static final double PITCH_SERVO_POSITION = 0.2;
+    public static final double PITCH_SERVO_POSITION = 0.25;
     private final Limelight3A limelight;
     private final Servo pitchServo;
     private LLResult latest;
