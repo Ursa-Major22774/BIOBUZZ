@@ -115,9 +115,9 @@ public class Limelight {
         //Update limelight pipeline to target the selected pre aim target.
 
         if ("BLUE_HIGH_Y_CELL".equals(preAimTarget)) {
-            requestedPipeline = 1;
-        } else if ("BLUE_LOW_Y_CELL".equals(preAimTarget)) {
             requestedPipeline = 0;
+        } else if ("BLUE_LOW_Y_CELL".equals(preAimTarget)) {
+            requestedPipeline = 1;
         } else if ("RED_HIGH_Y_CELL".equals(preAimTarget)) {
             requestedPipeline = 3;
         } else if ("RED_LOW_Y_CELL".equals(preAimTarget)) {
