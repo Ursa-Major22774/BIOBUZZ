@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.resources;
 
 import java.util.ArrayDeque;
 
-/** Vision owns aiming; only sustained fresh no-tag frames permit odometry fallback. */
+/** Vision-first aiming; odometry is allowed only after sustained fresh no-tag frames. */
 public final class VisionAim {
     private static final long MAX_AGE_MS = 200;
     private static final long LOSS_CONFIRM_MS = 1000;
@@ -23,7 +23,8 @@ public final class VisionAim {
     }
     public void reset() {
         history.clear(); correctionTime = Long.MIN_VALUE; lastFrame = Double.NaN;
-        lastSceneFrame = Double.NaN; lastSceneTime = missingSince = Long.MIN_VALUE;
+        lastSceneFrame = Double.NaN;
+        lastSceneTime = missingSince = Long.MIN_VALUE;
         missingFrames = 0;
     }
     /** bearing here is chassis heading, never the odometry-computed CELL bearing. */
@@ -34,6 +35,7 @@ public final class VisionAim {
             history.removeFirst();
         }
     }
+    /** Only fresh frames from the selected pipeline should be reported here. */
     public void reportDetection(long now, double frame, boolean detected) {
         if (!Double.isFinite(frame) || frame == lastSceneFrame) return;
         lastSceneFrame = frame;
@@ -56,7 +58,7 @@ public final class VisionAim {
                 && now >= missingSince && now - missingSince >= LOSS_CONFIRM_MS
                 && now >= lastSceneTime && now - lastSceneTime <= MAX_AGE_MS;
     }
-    /** tx is positive camera-right for the team's corrected, upright image. */
+    /** Team verified: target camera-right gives negative tx; turret angles are positive left. */
     public boolean observe(long now, long captureTime, double frame, double tx) {
         if (!Double.isFinite(frame) || !Double.isFinite(tx) || Math.abs(tx) > 60 || frame == lastFrame
                 || now < captureTime || now - captureTime > MAX_AGE_MS || history.isEmpty()) return false;
@@ -71,7 +73,7 @@ public final class VisionAim {
                 : (double) (captureTime - before.time) / (after.time - before.time);
         double turret = before.turret + fraction * (after.turret - before.turret);
         double bearing = before.bearing + fraction * wrap(after.bearing - before.bearing);
-        fieldBearing = wrap(turret - tx + bearing);
+        fieldBearing = wrap(turret + tx + bearing);
         correctionTime = captureTime;
         return true;
     }

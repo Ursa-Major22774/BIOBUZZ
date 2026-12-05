@@ -174,7 +174,7 @@ public class Limelight {
             LLYaw = turretAngle;
         }
         public double requestAdjustment() {
-            return latest == null ? Double.NaN : LLYaw - Tx;
+            return latest == null ? Double.NaN : LLYaw + Tx;
         }
         public void setPitchServo (double pitch) {
             if (Double.isFinite(pitch)) pitchServo.setPosition(Math.max(0, Math.min(1, pitch/160)));

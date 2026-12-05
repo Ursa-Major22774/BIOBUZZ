@@ -20,16 +20,15 @@ public class Turret {
     public static final double AIM_KP_POWER_PER_DEG = 0.012;
     public static final double AIM_MAX_POWER = 1.00;
     // Provisional friction compensation, used only outside the angle tolerance.
-    public static final double AIM_MIN_MOVING_POWER = 0.08;
+    public static final double AIM_MIN_MOVING_POWER = 0.10;
     private static final double AIM_TOLERANCE_DEG = 2.0;
+    private static final double AIM_RESUME_DEG = 4.0;
     private static final double AIM_SETTLE_SECONDS = 0.20;
     private static final int AIM_LIMIT_MARGIN_TICKS = 150;
     private static final double SLOWDOWN_DISTANCE_TICKS = 2500;
     private static final double UNWIND_TIMEOUT_SECONDS = 30;
     private static final double NO_PROGRESS_SECONDS = 1.5;
-    private static final double MIN_SETTLE_SECONDS = 0.20;
-    private static final double STATIONARY_SECONDS = 0.10;
-    private static final double SETTLE_TIMEOUT_SECONDS = 1.5;
+    private static final double REVERSAL_GRACE_SECONDS = 0.35;
 
     private final CRServo servo;
     private final LongSupplier clock;
@@ -48,14 +47,14 @@ public class Turret {
     private int progressTicks;
     private String fault;
     private String lastPreAimFault;
-    private boolean settling;
-    private long settleStartTime;
-    private long stationarySince;
-    private int settleTicks;
+    private boolean unwindReversing;
     private Double aimTargetTicks;
     private Double aimErrorDeg;
     private long aimInToleranceSince = -1;
     private boolean aimSettled;
+    private boolean aimHolding;
+    private boolean autoUnwinding;
+    private long autoUnwindStartTime;
     private int aimDirection;
     private int aimProgressTicks;
     private long aimProgressTime;
@@ -185,7 +184,7 @@ public class Turret {
         }
         if (setup) {
             unwindRequest = 0;
-            settling = false;
+            unwindReversing = false;
             command(left ? SETUP_POWER : -SETUP_POWER, "SETUP JOG - LIMITS BYPASSED");
             return;
         }
@@ -211,7 +210,7 @@ public class Turret {
             }
             // A changed driver direction cancels the unwind and takes control.
             unwindRequest = 0;
-            settling = false;
+            unwindReversing = false;
         }
         boolean atLeft = ((long) encoderTicks - leftLimit) * towardRight <= 0;
         boolean atRight = ((long) encoderTicks - rightLimit) * towardRight >= 0;
@@ -229,14 +228,14 @@ public class Turret {
     public void stop() {
         clearAim();
         unwindRequest = 0;
-        settling = false;
+        unwindReversing = false;
         command(0, fault == null ? "STOPPED" : fault);
     }
 
     /** Hold a legal equivalent of the requested angle; never wrap motor error through a limit. */
     public void aimAtDegrees(double requestedDegrees) {
         unwindRequest = 0;
-        settling = false;
+        unwindReversing = false;
         if (fault != null) { stop(); return; }
         if (!hasSample || !limitsReady() || forwardReferenceTicks == null) {
             stop();
@@ -266,17 +265,37 @@ public class Turret {
         double anchor = aimTargetTicks == null ? encoderTicks : aimTargetTicks;
         double turn = Math.max(minTurn, Math.min(maxTurn,
                 Math.rint((anchor - baseTicks) / TICKS_PER_TURRET_REVOLUTION)));
-        aimTargetTicks = baseTicks + turn * TICKS_PER_TURRET_REVOLUTION;
+        double nextTarget = baseTicks + turn * TICKS_PER_TURRET_REVOLUTION;
+        long now = clock.getAsLong();
+        if (aimTargetTicks != null && Math.abs(nextTarget - aimTargetTicks) > TICKS_PER_TURRET_REVOLUTION / 2.0) {
+            if (!autoUnwinding) autoUnwindStartTime = now;
+            autoUnwinding = true;
+            aimHolding = false;
+            aimDirection = 0;
+        }
+        aimTargetTicks = nextTarget;
         double tickError = aimTargetTicks - encoderTicks;
         aimErrorDeg = -tickError * towardRight * 360.0 / TICKS_PER_TURRET_REVOLUTION;
-        long now = clock.getAsLong();
-        if (Math.abs(aimErrorDeg) <= AIM_TOLERANCE_DEG) {
-            if (aimInToleranceSince < 0) aimInToleranceSince = now;
-            aimSettled = (now - aimInToleranceSince) / 1e9 >= AIM_SETTLE_SECONDS;
-            aimDirection = 0;
-            command(0, aimSettled ? "PRE-AIM SETTLED - CELL UNCONFIRMED" : "PRE-AIM SETTLING");
+        if (autoUnwinding && (now - autoUnwindStartTime) / 1e9 >= UNWIND_TIMEOUT_SECONDS) {
+            fault = "PRE-AIM FAULT - UNWIND TIMEOUT";
+            lastPreAimFault = fault;
+            stop();
             return;
         }
+        double absoluteError = Math.abs(aimErrorDeg);
+        if (absoluteError <= AIM_TOLERANCE_DEG) autoUnwinding = false;
+        if (absoluteError <= AIM_TOLERANCE_DEG || (aimHolding && absoluteError < AIM_RESUME_DEG)) {
+            aimHolding = true;
+            if (absoluteError <= AIM_TOLERANCE_DEG) {
+                if (aimInToleranceSince < 0) aimInToleranceSince = now;
+            } else aimInToleranceSince = -1;
+            aimSettled = aimInToleranceSince >= 0 && (now - aimInToleranceSince) / 1e9 >= AIM_SETTLE_SECONDS;
+            aimDirection = 0;
+            command(0, aimSettled ? "PRE-AIM SETTLED - CELL UNCONFIRMED"
+                    : absoluteError > AIM_TOLERANCE_DEG ? "PRE-AIM HOLD BAND" : "PRE-AIM SETTLING");
+            return;
+        }
+        aimHolding = false;
         aimInToleranceSince = -1;
         aimSettled = false;
         int direction = tickError > 0 ? 1 : -1;
@@ -311,11 +330,21 @@ public class Turret {
     }
 
     private void clearAim() {
+        autoUnwinding = false;
         aimTargetTicks = null;
         aimErrorDeg = null;
         aimInToleranceSince = -1;
         aimSettled = false;
         aimDirection = 0;
+        aimHolding = false;
+    }
+
+    public boolean isAutoUnwinding() { return autoUnwinding; }
+
+    /** Finish the chosen legal full-turn equivalent even while the tag is out of view. */
+    public void continueAutoUnwind() {
+        Double target = getAimTargetDegrees();
+        if (autoUnwinding && target != null) aimAtDegrees(target);
     }
 
     private void beginUnwind(int request, int towardRight) {
@@ -328,19 +357,14 @@ public class Turret {
         }
         unwindRequest = request;
         unwindTarget = target;
-        // Stop the old command and wait for coast motion to settle before
-        // establishing the full-turn target and checking reverse progress.
-        settling = true;
-        settleStartTime = stationarySince = clock.getAsLong();
-        settleTicks = encoderTicks;
+        // Reverse immediately; brief outward coast may rebase the one-turn target.
+        unwindReversing = true;
+        unwindStartTime = progressTime = clock.getAsLong();
+        progressTicks = encoderTicks;
         updateUnwind(towardRight);
     }
 
     private void updateUnwind(int towardRight) {
-        if (settling) {
-            updateSettling();
-            return;
-        }
         // The unwind moves opposite the direction the driver continues to hold.
         int encoderDirection = -unwindRequest * towardRight;
         long remaining = (unwindTarget - encoderTicks) * encoderDirection;
@@ -357,7 +381,19 @@ public class Turret {
         }
         long now = clock.getAsLong();
         long progress = ((long) encoderTicks - progressTicks) * encoderDirection;
-        if (progress < -32) {
+        if (unwindReversing && progress >= 2) unwindReversing = false;
+        if (unwindReversing && (now - unwindStartTime) / 1e9 <= REVERSAL_GRACE_SECONDS) {
+            if (progress < 0) {
+                long target = (long) encoderTicks + (long) encoderDirection * TICKS_PER_TURRET_REVOLUTION;
+                if (target < Math.min(leftLimit, rightLimit) || target > Math.max(leftLimit, rightLimit)) {
+                    failUnwind("UNWIND FAULT - NO ROOM AFTER COAST");
+                    return;
+                }
+                unwindTarget = target;
+                progressTicks = encoderTicks;
+            }
+        } else unwindReversing = false;
+        if (!unwindReversing && progress < -32) {
             failUnwind("UNWIND FAULT - WRONG ENCODER DIRECTION");
             return;
         }
@@ -381,36 +417,8 @@ public class Turret {
     private void failUnwind(String reason) {
         fault = reason;
         unwindRequest = 0;
-        settling = false;
+        unwindReversing = false;
         command(0, reason);
-    }
-
-    private void updateSettling() {
-        command(0, "STOPPING BEFORE UNWIND");
-        long now = clock.getAsLong();
-        if (Math.abs((long) encoderTicks - settleTicks) >= 2) {
-            settleTicks = encoderTicks;
-            stationarySince = now;
-        }
-        if ((now - settleStartTime) / 1e9 >= SETTLE_TIMEOUT_SECONDS) {
-            failUnwind("UNWIND FAULT - DID NOT SETTLE");
-            return;
-        }
-        if ((now - settleStartTime) / 1e9 < MIN_SETTLE_SECONDS
-                || (now - stationarySince) / 1e9 < STATIONARY_SECONDS) {
-            return;
-        }
-        int towardRight = Integer.compare(rightLimit, leftLimit);
-        long target = (long) encoderTicks - (long) unwindRequest * towardRight * TICKS_PER_TURRET_REVOLUTION;
-        if (target < Math.min(leftLimit, rightLimit) || target > Math.max(leftLimit, rightLimit)) {
-            failUnwind("UNWIND FAULT - NO ROOM AFTER SETTLING");
-            return;
-        }
-        unwindTarget = target;
-        unwindStartTime = progressTime = now;
-        progressTicks = encoderTicks;
-        settling = false;
-        updateUnwind(towardRight);
     }
 
     private void command(double requestedPower, String requestedStatus) {
