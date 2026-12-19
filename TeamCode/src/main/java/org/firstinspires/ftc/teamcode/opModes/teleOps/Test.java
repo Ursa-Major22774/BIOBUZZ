@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opModes;
+package org.firstinspires.ftc.teamcode.opModes.teleOps;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -84,30 +84,29 @@ public class Test extends OpMode {
         //testing code; remove when no longer relevant
 
         //PIDF adjustment code. Keep for potential future use. Activate sibling code in arm for functionality.
-        /*
-        telemetry.addData("kp:", arm.kp);
-        telemetry.addData("ki:", arm.ki);
-        telemetry.addData("kd:", arm.kd);
-        telemetry.addData("kf:", arm.kf);
-        telemetry.addData("Target Variable:", arm.AdjVar);
-        telemetry.addData("Target Arm Position",arm.TargetPos);
+
+        telemetry.addData("kp:", shooter.kp);
+        telemetry.addData("ki:", shooter.ki);
+        telemetry.addData("kd:", shooter.kd);
+        telemetry.addData("kf:", shooter.kf);
+        telemetry.addData("Target Variable:", shooter.AdjVar);
+        //telemetry.addData("Target Arm Position",shooter.TargetPos);
         if (gamepad1.dpad_up) {
-            arm.valueAdjustmentPos();
+            shooter.valueAdjustmentPos();
         }
         if (gamepad1.dpad_down) {
-            arm.valueAdjustmentNeg();
+            shooter.valueAdjustmentNeg();
         }
         if (gamepad1.dpad_left) {
-            arm.targetAdjustment();
+            shooter.targetAdjustment();
         }
-        telemetry.addData("Arm Power", arm.getMotorPower()); */
+        telemetry.addData("Motor Power", shooter.getMotorPower());
 
         //Shooter telemetry (Removable)
         telemetry.addData("Shooter Power:",shooter.getMotorPower());
 
         telemetry.addData("Current Velocity", shooter.currentVelocity);
         telemetry.addData("Maximum Velocity", shooter.maxVelocity);
-        telemetry.addData("PIDF Power Calculation:", shooter.getMotorCalculation());
 
         //sends all the telemetry data gathered so far
         telemetry.update();
