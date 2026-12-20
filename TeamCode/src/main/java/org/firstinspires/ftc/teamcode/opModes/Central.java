@@ -7,7 +7,6 @@ import com.pedropathing.follower.Follower;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
-import org.firstinspires.ftc.teamcode.subsystems.Limelight;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
@@ -19,7 +18,6 @@ public abstract class Central extends OpMode {
     private Transfer transfer;
     private Shooter shooter;
     private Follower follower;
-    private Limelight limelight;
     private Turret turret;
 
     double TurningMult = 1;
@@ -32,7 +30,6 @@ public abstract class Central extends OpMode {
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
         shooter = new Shooter(hardwareMap);
-        limelight = new Limelight(hardwareMap);
         turret = new Turret(hardwareMap);
 
         telemetry.addData("Status", "Initialized");
@@ -88,15 +85,28 @@ public abstract class Central extends OpMode {
             //intake.flush();
         }
 
+        turret.recordResults();
+        turret.calculateDistances();
+
         //testing code; remove when no longer relevant
+        double mult;
+        if (gamepad1.dpad_up) {
+            mult = 0.1;
+        } else {
+            mult = 1;
+        }
         if (gamepad1.dpad_left) {
-            turretPitch += 0.001;
+            turretPitch += 0.001*mult;
         }
         if (gamepad1.dpad_right) {
-            turretPitch -= 0.001;
+            turretPitch -= 0.001*mult;
         }
         turret.turretPitch(turretPitch);
         telemetry.addData("intendedPitch", turretPitch);
+
+        telemetry.addData("TrueDist", turret.trueDistance);
+
+        telemetry.addData("ShooterVelocity", shooter.getVelocity());
 
         //PIDF adjustment code. Keep for potential future use. Activate sibling code when testing.
 

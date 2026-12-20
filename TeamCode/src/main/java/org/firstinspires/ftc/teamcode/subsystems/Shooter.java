@@ -47,6 +47,10 @@ public class Shooter {
         return (MotorVal);
     }
 
+    public double getVelocity() {
+        return flyWheelMotor.getVelocity();
+    }
+
     /*public double getMaximumVelocity() {
         flyWheelMotor.setPower(1);
         if (maxVelocity < flyWheelMotor.getVelocity()) {
