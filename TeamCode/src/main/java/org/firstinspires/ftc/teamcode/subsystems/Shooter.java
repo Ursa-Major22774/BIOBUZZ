@@ -7,19 +7,18 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 public class Shooter {
     //PIDF Adjustment Variables for tuning
 
-    public double kp = 0;
+    public double kp = 1.5753365385; // kf * 0.1
     public double ki = 0;
     public double kd = 0;
-    public double kf = 0;
+    public double kf = 15.753365385; //32767 div by 2080.
     public String AdjVar = "kp";
 
     //Testing variables
-    public double currentVelocity = 0;
-    public double maxVelocity = 0;
 
     //Shooting constants
+    //max velocity (tick) = 2080
     public static double TICKS_PER_REVOLUTION = 28;
-    public static double TARGET_VELOCITY = 10000;
+    public double TARGET_VELOCITY = 1945;
     public static double IDLE_POWER = 0.333;
 
     //Hardware
@@ -34,19 +33,12 @@ public class Shooter {
         flyWheelMotor.setVelocityPIDFCoefficients(kp, ki, kd, kf);
     }
 
-    public void flatShoot() { //just sets the motors to run at full power.
-        flyWheelMotor.setPower(1);
-        currentVelocity = flyWheelMotor.getVelocity();
-        if (currentVelocity > maxVelocity) {
-            maxVelocity = currentVelocity;
-        }
-    }
-
     public void stop() { //despite the name, motors keep running at idle power.
-        flyWheelMotor.setVelocity(IDLE_POWER);
+        flyWheelMotor.setPower(IDLE_POWER);
     }
 
     public void shoot() {
+        flyWheelMotor.setVelocity(TARGET_VELOCITY);
     }
 
     public double getMotorPower() {
@@ -55,8 +47,15 @@ public class Shooter {
         return (MotorVal);
     }
 
+    /*public double getMaximumVelocity() {
+        flyWheelMotor.setPower(1);
+        if (maxVelocity < flyWheelMotor.getVelocity()) {
+            maxVelocity = flyWheelMotor.getVelocity();
+        }
+        return maxVelocity;
+    }*/
+
     //PIDF Tuning code. Activate sibling code in TeleOp before running, as well as above variables.
-    //Originally for position-based PIDF. May require rewrites.
 
     public void valueAdjustmentPos() {
         if (AdjVar.equals("kp")) {
@@ -71,9 +70,9 @@ public class Shooter {
         if (AdjVar.equals("kf")) {
             kf += 0.00005;
         }
-        /*if (AdjVar.equals("Pos")) {
-            TargetPos += 1;
-        }*/
+        if (AdjVar.equals("Vel")) {
+            TARGET_VELOCITY += 1;
+        }
         flyWheelMotor.setVelocityPIDFCoefficients(kp, ki, kd, kf);
     }
 
@@ -90,9 +89,9 @@ public class Shooter {
         if (AdjVar.equals("kf")) {
             kf -= 0.00005;
         }
-        /*if (AdjVar.equals("Pos")) {
-            TargetPos += 1;
-        }*/
+        if (AdjVar.equals("Vel")) {
+            TARGET_VELOCITY -= 1;
+        }
         flyWheelMotor.setVelocityPIDFCoefficients(kp, ki, kd, kf);
     }
 
@@ -104,6 +103,8 @@ public class Shooter {
         } else if (AdjVar.equals("kd")) {
             AdjVar = "kf";
         } else if (AdjVar.equals("kf")) {
+            AdjVar = "Vel";
+        } else if (AdjVar.equals("Vel")) {
             AdjVar = "kp";
         }
     }
