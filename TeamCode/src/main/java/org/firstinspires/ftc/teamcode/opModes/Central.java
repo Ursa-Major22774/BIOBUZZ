@@ -57,7 +57,7 @@ public abstract class Central extends OpMode {
 
         //Preferred control map once finalized: LT for intake, RT for shooter, down arrow for ball flush, standard movement controls, Y for arm trim up, A for arm trim down.
         if (intakingTriggered) {
-            //intake.intake();
+            intake.intake();
             transfer.transfer();
             telemetry.addData("Intake:", "Triggered");
         } else {
@@ -70,6 +70,7 @@ public abstract class Central extends OpMode {
             TurningMult = 0.333;
             shooter.shoot();
             transfer.transfer();
+            intake.intake();
             telemetry.addData("Shooter:", "Triggered");
         } else {
             //close gate here
@@ -80,9 +81,9 @@ public abstract class Central extends OpMode {
 
         if (flushingTriggered) {
             //open gate here(?)
-            shooter.stop();
+            shooter.flush();
             transfer.flush();
-            //intake.flush();
+            intake.flush();
         }
 
         turret.recordResults();

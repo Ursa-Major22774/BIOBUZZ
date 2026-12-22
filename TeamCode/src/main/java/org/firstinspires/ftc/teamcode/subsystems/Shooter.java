@@ -2,15 +2,17 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.teamcode.resources.PIDFController;
+
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Shooter {
     //PIDF Adjustment Variables for tuning
 
-    public double kp = 1.5753365385; // kf * 0.1
-    public double ki = 0;
+    public double kp = 14.3575;
+    public double ki = 0.0722;
     public double kd = 0;
-    public double kf = 15.753365385; //32767 div by 2080.
+    public double kf = 16.205;
     public String AdjVar = "kp";
 
     //Testing variables
@@ -18,7 +20,7 @@ public class Shooter {
     //Shooting constants
     //max velocity (tick) = 2080
     public static double TICKS_PER_REVOLUTION = 28;
-    public double TARGET_VELOCITY = 1945;
+    public double TARGET_VELOCITY = 1664; //80% of maximum for low voltage functionality.
     public static double IDLE_POWER = 0.333;
 
     //Hardware
@@ -39,6 +41,10 @@ public class Shooter {
 
     public void shoot() {
         flyWheelMotor.setVelocity(TARGET_VELOCITY);
+    }
+
+    public void flush() {
+        flyWheelMotor.setPower(-IDLE_POWER);
     }
 
     public double getMotorPower() {
@@ -63,7 +69,7 @@ public class Shooter {
 
     public void valueAdjustmentPos() {
         if (AdjVar.equals("kp")) {
-            kp += 0.00005;
+            kp += 0.0025;
         }
         if (AdjVar.equals("ki")) {
             ki += 0.00005;
@@ -72,7 +78,7 @@ public class Shooter {
             kd += 0.00005;
         }
         if (AdjVar.equals("kf")) {
-            kf += 0.00005;
+            kf += 0.0025;
         }
         if (AdjVar.equals("Vel")) {
             TARGET_VELOCITY += 1;
@@ -82,7 +88,7 @@ public class Shooter {
 
     public void valueAdjustmentNeg() {
         if (AdjVar.equals("kp")) {
-            kp -= 0.00005;
+            kp -= 0.0025;
         }
         if (AdjVar.equals("ki")) {
             ki -= 0.00005;
@@ -91,7 +97,7 @@ public class Shooter {
             kd -= 0.00005;
         }
         if (AdjVar.equals("kf")) {
-            kf -= 0.00005;
+            kf -= 0.0025;
         }
         if (AdjVar.equals("Vel")) {
             TARGET_VELOCITY -= 1;
