@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opModes;
 
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -53,7 +54,7 @@ public abstract class Central extends OpMode {
         //Control Triggers
         boolean shooterTriggered = (gamepad1.right_trigger > 0.1);
         boolean intakingTriggered = (gamepad1.left_trigger > 0.1);
-        boolean flushingTriggered = (gamepad1.dpad_down);
+        boolean flushingTriggered = (gamepad1.dpad_down && !(shooterTriggered || intakingTriggered));
 
         //Preferred control map once finalized: LT for intake, RT for shooter, down arrow for ball flush, standard movement controls, Y for arm trim up, A for arm trim down.
         if (intakingTriggered) {
@@ -89,14 +90,32 @@ public abstract class Central extends OpMode {
         turret.recordResults();
         turret.calculateDistances();
 
-        //testing code; remove when no longer relevant
+        //Telemetry:
+        showPositionTelemetry();
+        runTestingCode();
+        telemetry.update();
+    }
+
+    //Telemetry Groups:
+    //Call from loop when the data would be relevant.
+    public void showPositionTelemetry() {
+        telemetry.addLine("/// ROBOT POSITIONING ///");
+        Pose currentPose = follower.pose();
+        telemetry.addData("Bot X Pos:",currentPose.x());
+        telemetry.addData("Bot Y Pos:",currentPose.y());
+        telemetry.addData("Bot Heading",Math.toDegrees(currentPose.heading()));
+    }
+    public void runTestingCode() {
+        telemetry.addLine("/// TESTING TELEMETRY ///");
+        //highly variable, put whatever temporary testing you need here.
+
         double mult;
-        if (gamepad1.dpad_up) {
+        if (gamepad1.dpad_up) { //finer control when holding up
             mult = 0.1;
         } else {
             mult = 1;
         }
-        if (gamepad1.dpad_left) {
+        if (gamepad1.dpad_left) { //left - right adjust turret pitch
             turretPitch += 0.001*mult;
         }
         if (gamepad1.dpad_right) {
@@ -107,15 +126,16 @@ public abstract class Central extends OpMode {
 
         telemetry.addData("TrueDist", turret.trueDistance);
 
-        telemetry.addData("ShooterVelocity", shooter.getVelocity());
+        telemetry.addData("ShooterVelocity","%.1f",shooter.getVelocity());
 
         //PIDF adjustment code. Keep for potential future use. Activate sibling code when testing.
 
-        telemetry.addData("kp:", shooter.kp);
-        telemetry.addData("ki:", shooter.ki);
-        telemetry.addData("kd:", shooter.kd);
-        telemetry.addData("kf:", shooter.kf);
-        telemetry.addData("Target Velocity", shooter.TARGET_VELOCITY);
+        telemetry.addData("kp:","%.5f",shooter.kp);
+        telemetry.addData("ki:", "%.5f",shooter.ki);
+        telemetry.addData("kd:", "%.5f",shooter.kd);
+        telemetry.addData("kf:", "%.5f",shooter.kf);
+        telemetry.addData("Target Velocity", "%.0f",shooter.TARGET_VELOCITY);
+        telemetry.addData("Multiplier", shooter.multiplier);
         telemetry.addData("Target Variable:", shooter.AdjVar);
 
         if (gamepad1.y) {
@@ -127,6 +147,5 @@ public abstract class Central extends OpMode {
         if (gamepad1.x) {
             shooter.targetAdjustment();
         }
-        telemetry.update();
     }
 }

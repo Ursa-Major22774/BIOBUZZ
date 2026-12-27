@@ -30,7 +30,7 @@ public class Turret {
         pitchServo.setPosition(0);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        LLPipeline = 1; // BH:0 | BL:1 | RH:2 | RL:3
+        LLPipeline = 1; // Pipelines: BH:0 | BL:1 | RH:2 | RL:3
         limelight.pipelineSwitch(LLPipeline);
         limelight.start();
     }
@@ -43,7 +43,10 @@ public class Turret {
     }
 
     public void turretYaw(double targetYaw) {
-        yawServo.setPower(0); //Input method of putting turret to targetdegrees
+        yawServo.setPower(0); //Put method of putting turret to target degrees here
+    }
+
+    public void turretPitchIncrementTest() {
     }
 
     public void turretPitch(double targetPitch) {

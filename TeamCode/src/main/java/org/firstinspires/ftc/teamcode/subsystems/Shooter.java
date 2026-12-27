@@ -9,11 +9,13 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 public class Shooter {
     //PIDF Adjustment Variables for tuning
 
-    public double kp = 14.3575;
-    public double ki = 0.0722;
+    public double kp = 300;
+    public double ki = 0;
     public double kd = 0;
-    public double kf = 16.205;
+    public double kf = 17.34;
     public String AdjVar = "kp";
+    public double multiplier = 1;
+    public double wait = 0;
 
     //Testing variables
 
@@ -21,7 +23,7 @@ public class Shooter {
     //max velocity (tick) = 2080
     public static double TICKS_PER_REVOLUTION = 28;
     public double TARGET_VELOCITY = 1664; //80% of maximum for low voltage functionality.
-    public static double IDLE_POWER = 0.333;
+    public static double IDLE_VELOCITY = 560; //~1/3 TARGET
 
     //Hardware
     private final DcMotorEx flyWheelMotor;
@@ -31,12 +33,12 @@ public class Shooter {
         flyWheelMotor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
         flyWheelMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
         flyWheelMotor.setPower(0);
-        flyWheelMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        flyWheelMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
         flyWheelMotor.setVelocityPIDFCoefficients(kp, ki, kd, kf);
     }
 
     public void stop() { //despite the name, motors keep running at idle power.
-        flyWheelMotor.setPower(IDLE_POWER);
+        flyWheelMotor.setVelocity(IDLE_VELOCITY);
     }
 
     public void shoot() {
@@ -44,7 +46,7 @@ public class Shooter {
     }
 
     public void flush() {
-        flyWheelMotor.setPower(-IDLE_POWER);
+        flyWheelMotor.setVelocity(-IDLE_VELOCITY);
     }
 
     public double getMotorPower() {
@@ -69,38 +71,54 @@ public class Shooter {
 
     public void valueAdjustmentPos() {
         if (AdjVar.equals("kp")) {
-            kp += 0.0025;
+            kp += 1*multiplier;
         }
         if (AdjVar.equals("ki")) {
-            ki += 0.00005;
+            ki += 0.1*multiplier;
         }
         if (AdjVar.equals("kd")) {
-            kd += 0.00005;
+            kd += 0.1*multiplier;
         }
         if (AdjVar.equals("kf")) {
-            kf += 0.0025;
+            kf += 1*multiplier;
         }
         if (AdjVar.equals("Vel")) {
-            TARGET_VELOCITY += 1;
+            TARGET_VELOCITY += 1*multiplier;
+        }
+        if (AdjVar.equals("Multiplier")) {
+            if (wait >= 1) {
+                multiplier = multiplier * 10;
+                wait = 0;
+            } else {
+                wait += 0.05;
+            }
         }
         flyWheelMotor.setVelocityPIDFCoefficients(kp, ki, kd, kf);
     }
 
     public void valueAdjustmentNeg() {
         if (AdjVar.equals("kp")) {
-            kp -= 0.0025;
+            kp -= 1*multiplier;
         }
         if (AdjVar.equals("ki")) {
-            ki -= 0.00005;
+            ki -= 0.1*multiplier;
         }
         if (AdjVar.equals("kd")) {
-            kd -= 0.00005;
+            kd -= 0.1*multiplier;
         }
         if (AdjVar.equals("kf")) {
-            kf -= 0.0025;
+            kf -= 1*multiplier;
         }
         if (AdjVar.equals("Vel")) {
-            TARGET_VELOCITY -= 1;
+            TARGET_VELOCITY -= 1*multiplier;
+        }
+        if (AdjVar.equals("Multiplier")) {
+            if (wait >= 1) {
+                multiplier = multiplier / 10;
+                wait = 0;
+            } else {
+                wait += 0.05;
+            }
         }
         flyWheelMotor.setVelocityPIDFCoefficients(kp, ki, kd, kf);
     }
@@ -115,6 +133,9 @@ public class Shooter {
         } else if (AdjVar.equals("kf")) {
             AdjVar = "Vel";
         } else if (AdjVar.equals("Vel")) {
+            AdjVar = "Multiplier";
+            wait = 0;
+        } else if (AdjVar.equals("Multiplier")) {
             AdjVar = "kp";
         }
     }
