@@ -23,6 +23,7 @@ public abstract class Central extends OpMode {
 
     double TurningMult = 1;
     double turretPitch = 0;
+    double turretYaw = 0;
 
     @Override
     public void init() {
@@ -56,6 +57,7 @@ public abstract class Central extends OpMode {
         boolean intakingTriggered = (gamepad1.left_trigger > 0.1);
         boolean flushingTriggered = (gamepad1.dpad_down && !(shooterTriggered || intakingTriggered));
 
+
         //Preferred control map once finalized: LT for intake, RT for shooter, down arrow for ball flush, standard movement controls, Y for arm trim up, A for arm trim down.
         if (intakingTriggered) {
             intake.intake();
@@ -71,7 +73,6 @@ public abstract class Central extends OpMode {
             TurningMult = 0.333;
             shooter.shoot();
             transfer.transfer();
-            intake.intake();
             telemetry.addData("Shooter:", "Triggered");
         } else {
             //close gate here
@@ -115,14 +116,28 @@ public abstract class Central extends OpMode {
         } else {
             mult = 1;
         }
-        if (gamepad1.dpad_left) { //left - right adjust turret pitch
-            turretPitch += 0.001*mult;
-        }
-        if (gamepad1.dpad_right) {
-            turretPitch -= 0.001*mult;
+        if (gamepad1.left_bumper) {
+            if (gamepad1.dpad_left) { //left - right adjust turret pitch
+                turretPitch += 0.001 * mult;
+            }
+            if (gamepad1.dpad_right) {
+                turretPitch -= 0.001 * mult;
+            }
+        } else {
+            if (gamepad1.dpad_left) { //left - right adjust turret yaw
+                turretYaw += 0.1;
+            }
+            if (gamepad1.dpad_right) {
+                turretYaw -= 0.1;
+            }
         }
         turret.turretPitch(turretPitch);
+        turret.turretYaw(turretYaw);
+
         telemetry.addData("intendedPitch", turretPitch);
+        telemetry.addData("intendedYaw", turretYaw);
+        telemetry.addData("yawPower", turret.pullServoPower(turretYaw));
+        telemetry.addData("turretPos", turret.pullCurrentPosition());
 
         telemetry.addData("TrueDist", turret.trueDistance);
 
