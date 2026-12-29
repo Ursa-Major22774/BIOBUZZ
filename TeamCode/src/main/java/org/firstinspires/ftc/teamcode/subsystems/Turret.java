@@ -17,9 +17,11 @@ public class Turret {
     // restarts because it is in code; raw endpoint counts do not define a home.
     public static final int CALIBRATED_LEFT_TO_RIGHT_TICKS = 23325;
     // Provisional position-control values, separate from full-speed manual jogging.
-    public static final double AIM_KP_POWER_PER_DEG = 0.012;
+    // Increase base correction from 1.2% to 1.8% power per degree of aiming error.
+    public static final double AIM_KP_POWER_PER_DEG = 0.018;
     // Extra effort only beyond 25 degrees; preserve tuned small-angle behavior.
-    public static final double AIM_LARGE_ERROR_BOOST = 0.008;
+    // Add 1.2% power (previously 0.8%) per degree past 25 to catch up faster.
+    public static final double AIM_LARGE_ERROR_BOOST = 0.012;
     public static final double AIM_MAX_POWER = 1.00;
     // Provisional friction compensation, used only outside the angle tolerance.
     public static final double AIM_MIN_MOVING_POWER = 0.10;
