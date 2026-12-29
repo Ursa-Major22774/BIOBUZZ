@@ -93,6 +93,7 @@ public abstract class Central extends OpMode {
 
         //Telemetry:
         showPositionTelemetry();
+        showLimeLightTelemetry();
         runTestingCode();
         telemetry.update();
     }
@@ -105,6 +106,12 @@ public abstract class Central extends OpMode {
         telemetry.addData("Bot X Pos:",currentPose.x());
         telemetry.addData("Bot Y Pos:",currentPose.y());
         telemetry.addData("Bot Heading",Math.toDegrees(currentPose.heading()));
+    }
+    public void showLimeLightTelemetry() {
+        telemetry.addLine("/// LIMELIGHT DATA ///");
+        telemetry.addData("LL Tx:",turret.Tx);
+        telemetry.addData("LL Ty:",turret.Ty);
+        telemetry.addData("LL Ta:",turret.Ta);
     }
     public void runTestingCode() {
         telemetry.addLine("/// TESTING TELEMETRY ///");
@@ -125,21 +132,22 @@ public abstract class Central extends OpMode {
             }
         } else {
             if (gamepad1.dpad_left) { //left - right adjust turret yaw
-                turretYaw += 0.1;
+                turretYaw -= 0.5;
             }
             if (gamepad1.dpad_right) {
-                turretYaw -= 0.1;
+                turretYaw += 0.5;
+            }
+            if (!(gamepad1.dpad_left || gamepad1.dpad_right)) {
+                turretYaw = turret.autoYaw();
             }
         }
         turret.turretPitch(turretPitch);
-        turret.turretYaw(turretYaw);
+        turret.setTurretYaw(turretYaw);
 
         telemetry.addData("intendedPitch", turretPitch);
         telemetry.addData("intendedYaw", turretYaw);
         telemetry.addData("yawPower", turret.pullServoPower(turretYaw));
         telemetry.addData("turretPos", turret.pullCurrentPosition());
-
-        telemetry.addData("TrueDist", turret.trueDistance);
 
         telemetry.addData("ShooterVelocity","%.1f",shooter.getVelocity());
 

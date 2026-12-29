@@ -17,23 +17,23 @@ public class Turret {
     private final CRServo yawServo;
     private final DcMotorEx yawEncoder;
     private final PIDController yawPID;
+    private final double kS = 0.075;
     private final Servo pitchServo;
-    public static double ticksPerTurretDeg = 56; //How many servo ticks it takes to rotate the turret 1 degree.
+    private final double ticksPerTurretDeg = 62.36111; //Estimated servo ticks it takes to rotate the turret 1 degree.
 
-    //Yaw PID
-    private final double kp = 0.000125;
-    private final double ki = 0;
-    private final double kd = 0;
 
     //Limelight
-    public static double Tx; //Horizontal angle offset from LL center.
-    public static double Ty; //Vertical angle offset from LL center.
-    public static double Ta; //How much of the LL's vision the target takes up.
-    public double trueDistance; //Distance from camera to target in a straight line.
+    public double Tx; //Horizontal angle offset from LL center.
+    public double Ty; //Vertical angle offset from LL center.
+    public double Ta; //How much of the LL's vision the target takes up.
+    private final double fluxTolerance = 0.75; //Difference that must be exceeded before changing LL variables
+    private double trueDistance; //Distance from camera to target in a straight line.
     private final Limelight3A limelight;
-    public static int LLPipeline;
-    public static double DISTANCE_SCALE = 2.106906; //Used to determine distance using area % decay.
+    private int LLPipeline;
+    private final double DISTANCE_SCALE = 2.106906; //Used to determine distance using area % decay.
     public Turret(HardwareMap hardwareMap) {
+        //Yaw PID
+        final double kp = 0.00015;final double ki = 0;final double kd = 0;
         yawPID = new PIDController(kp,ki,kd);
         yawEncoder = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         yawEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
@@ -54,14 +54,34 @@ public class Turret {
 
     public void recordResults() {
         LLResult result = limelight.getLatestResult();
-        Tx = result.getTx();
-        Ty = result.getTy();
-        Ta = result.getTa();
+        if (result == null) {
+            Tx = 0;
+            Ty = 0;
+            Ta = 0;
+        } else {
+            double TxRes = result.getTx();
+            double TyRes = result.getTy();
+            double TaRes = result.getTa();
+            if (Math.abs(TxRes - Tx) >= fluxTolerance) {
+                Tx = TxRes;
+            }
+            if (Math.abs(TyRes - Ty) >= fluxTolerance) {
+                Ty = TyRes;
+            }
+            if (Math.abs(TaRes - Ta) >= fluxTolerance) {
+                Ta = TaRes;
+            }
+        }
     }
 
-    public void turretYaw(double targetYaw) {
+    public double autoYaw() {
+        return ((yawEncoder.getCurrentPosition()/ticksPerTurretDeg)-Tx);
+    }
+
+    public void setTurretYaw(double targetYaw) {
         double targetPos = targetYaw*ticksPerTurretDeg;
         double servoPower = yawPID.calculate(targetPos,(targetPos-yawEncoder.getCurrentPosition()));
+        servoPower += kS*Math.signum(servoPower);
         yawServo.setPower(servoPower);
     }
 
@@ -77,8 +97,9 @@ public class Turret {
         return yawEncoder.getCurrentPosition();
     }
     public double pullServoPower(double targetYaw) {
-        double targetPos = targetYaw * ticksPerTurretDeg;
+        double targetPos = targetYaw*ticksPerTurretDeg;
         double servoPower = yawPID.calculate(targetPos,(targetPos-yawEncoder.getCurrentPosition()));
+        servoPower += kS*Math.signum(servoPower);
         return servoPower;
     }
 }
