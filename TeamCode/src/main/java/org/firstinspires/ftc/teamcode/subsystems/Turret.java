@@ -17,7 +17,7 @@ public class Turret {
     private final CRServo yawServo;
     private final DcMotorEx yawEncoder;
     private final PIDController yawPID;
-    private final double kS = 0.075;
+    private final double kS = 0.04;
     private final Servo pitchServo;
     private final double ticksPerTurretDeg = 62.36111; //Estimated servo ticks it takes to rotate the turret 1 degree.
 
@@ -26,7 +26,7 @@ public class Turret {
     public double Tx; //Horizontal angle offset from LL center.
     public double Ty; //Vertical angle offset from LL center.
     public double Ta; //How much of the LL's vision the target takes up.
-    private final double fluxTolerance = 0.75; //Difference that must be exceeded before changing LL variables
+    private final double fluxTolerance = 0.15; //Difference that must be exceeded before changing LL variables
     private double trueDistance; //Distance from camera to target in a straight line.
     private final Limelight3A limelight;
     private int LLPipeline;
@@ -78,7 +78,7 @@ public class Turret {
         return ((yawEncoder.getCurrentPosition()/ticksPerTurretDeg)-Tx);
     }
 
-    public void setTurretYaw(double targetYaw) {
+    public void setTurretYaw(double targetYaw) { //sets the turrret's yaw to a requested angle in degrees
         double targetPos = targetYaw*ticksPerTurretDeg;
         double servoPower = yawPID.calculate(targetPos,(targetPos-yawEncoder.getCurrentPosition()));
         servoPower += kS*Math.signum(servoPower);
