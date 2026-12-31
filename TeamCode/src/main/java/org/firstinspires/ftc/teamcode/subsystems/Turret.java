@@ -20,13 +20,14 @@ public class Turret {
     private final double kS = 0.04;
     private final Servo pitchServo;
     private final double ticksPerTurretDeg = 62.36111; //Estimated servo ticks it takes to rotate the turret 1 degree.
-
+    private final double turretMaxDeg = -280; //turret safe extremes. going beyond these results in strangling.
+    private final double turretMinDeg = 115; //measured with aligned gear & back black lines.
 
     //Limelight
     public double Tx; //Horizontal angle offset from LL center.
     public double Ty; //Vertical angle offset from LL center.
     public double Ta; //How much of the LL's vision the target takes up.
-    private final double fluxTolerance = 0.15; //Difference that must be exceeded before changing LL variables
+    private final double fluxTolerance = 0.1; //Difference that must be exceeded before changing LL variables
     private double trueDistance; //Distance from camera to target in a straight line.
     private final Limelight3A limelight;
     private int LLPipeline;
@@ -52,7 +53,7 @@ public class Turret {
         limelight.start();
     }
 
-    public void recordResults() {
+    public void recordResults() { //Limelight records values. Does not change them if differences would be too small.
         LLResult result = limelight.getLatestResult();
         if (result == null) {
             Tx = 0;
@@ -64,6 +65,8 @@ public class Turret {
             double TaRes = result.getTa();
             if (Math.abs(TxRes - Tx) >= fluxTolerance) {
                 Tx = TxRes;
+            } else if (Tx >= fluxTolerance) { //sets Tx to 0 if it's below fluxTolerance to avoid jitter.
+                Tx = 0;
             }
             if (Math.abs(TyRes - Ty) >= fluxTolerance) {
                 Ty = TyRes;
@@ -78,7 +81,17 @@ public class Turret {
         return ((yawEncoder.getCurrentPosition()/ticksPerTurretDeg)-Tx);
     }
 
-    public void setTurretYaw(double targetYaw) { //sets the turrret's yaw to a requested angle in degrees
+
+    public double checkTurretYaw(double targetYaw) { //wraps an angle around turret min/max, outputs another
+        if (targetYaw >= turretMaxDeg) {
+            targetYaw = turretMinDeg+(targetYaw-turretMaxDeg);
+        } else if (targetYaw <= turretMinDeg) {
+            targetYaw = turretMaxDeg+(targetYaw-turretMinDeg);
+        }
+        return targetYaw;
+    }
+
+    public void setTurretYaw(double targetYaw) { //sets the turrret's yaw to a requested angle
         double targetPos = targetYaw*ticksPerTurretDeg;
         double servoPower = yawPID.calculate(targetPos,(targetPos-yawEncoder.getCurrentPosition()));
         servoPower += kS*Math.signum(servoPower);
@@ -93,10 +106,10 @@ public class Turret {
         trueDistance = (DISTANCE_SCALE / Ta); // Cam-Tag in a line in meters.
     }
 
-    public double pullCurrentPosition() {
+    public double pullCurrentPosition() { //data
         return yawEncoder.getCurrentPosition();
     }
-    public double pullServoPower(double targetYaw) {
+    public double pullServoPower(double targetYaw) { //testing
         double targetPos = targetYaw*ticksPerTurretDeg;
         double servoPower = yawPID.calculate(targetPos,(targetPos-yawEncoder.getCurrentPosition()));
         servoPower += kS*Math.signum(servoPower);

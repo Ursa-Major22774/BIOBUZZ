@@ -21,12 +21,14 @@ public abstract class Central extends OpMode {
     private Follower follower;
     private Turret turret;
 
+
     double TurningMult = 1;
     double turretPitch = 0;
     double turretYaw = 0;
 
     @Override
     public void init() {
+
         follower = Constants.create(hardwareMap); //PedroPathing follower setup
 
         intake = new Intake(hardwareMap);
@@ -142,6 +144,7 @@ public abstract class Central extends OpMode {
             }
         }
         turret.turretPitch(turretPitch);
+        turretYaw = turret.checkTurretYaw(turretYaw);
         turret.setTurretYaw(turretYaw);
 
         telemetry.addData("intendedPitch", turretPitch);
