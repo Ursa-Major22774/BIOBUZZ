@@ -29,6 +29,8 @@ public class Turret {
     public double Tx; //Horizontal angle offset from LL center.
     public double Ty; //Vertical angle offset from LL center.
     public double Ta; //How much of the LL's vision the target takes up.
+    // Show unfiltered target area on the Driver Hub so small changes are visible during tuning.
+    public double rawTa = Double.NaN;
     private final double fluxTolerance = 0.1; //Difference that must be exceeded before changing LL variables
     private double trueDistance; //Distance from camera to target in a straight line.
     private final Limelight3A limelight;
@@ -53,13 +55,14 @@ public class Turret {
         pitchServo.setPosition(0);
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        LLPipeline = 1; // Pipelines: BH:0 | BL:1 | RH:2 | RL:3
+        LLPipeline = 0; // Pipelines: BH:0 | BL:1 | RH:2 | RL:3 BH and RH is audience Side
         limelight.pipelineSwitch(LLPipeline);
         limelight.start();
     }
 
     public void recordResults() { //Limelight records values. Does not change them if differences would be too small.
         LLResult result = limelight.getLatestResult();
+        rawTa = result != null && result.isValid() ? result.getTa() : Double.NaN;
         if (result == null) {
             Tx = 0;
             Ty = 0;

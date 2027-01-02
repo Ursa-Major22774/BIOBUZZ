@@ -43,8 +43,12 @@ public abstract class Central extends OpMode {
         telemetry.update();
     }
 
+    private boolean previousTuningX;
+
     @Override
     public void start() {
+        // Ignore X if it was already held when PLAY was pressed.
+        previousTuningX = gamepad1.x;
         turretYaw = 0;
         //arm.closeGate();
         //arm.zero();
@@ -129,7 +133,10 @@ public abstract class Central extends OpMode {
         telemetry.addLine("/// LIMELIGHT DATA ///");
         telemetry.addData("LL Tx:",turret.Tx);
         telemetry.addData("LL Ty:",turret.Ty);
-        telemetry.addData("LL Ta:",turret.Ta);
+        // Original filtered display: telemetry.addData("LL Ta:",turret.Ta);
+        // Limelight reports target area as a percentage of the image.
+        if (Double.isFinite(turret.rawTa)) telemetry.addData("LL TA", "%.4f%%", turret.rawTa);
+        else telemetry.addData("LL TA", "NO TARGET");
     }
     public void runTestingCode() {
         telemetry.addLine("/// TESTING TELEMETRY ///");
@@ -186,8 +193,11 @@ public abstract class Central extends OpMode {
         if (gamepad1.a) {
             shooter.valueAdjustmentNeg();
         }
-        if (gamepad1.x) {
+        // Original: if (gamepad1.x) {
+        // Advance once per press. Holding X across loops won't skip tuning variables.
+        if (gamepad1.x && !previousTuningX) {
             shooter.targetAdjustment();
         }
+        previousTuningX = gamepad1.x;
     }
 }

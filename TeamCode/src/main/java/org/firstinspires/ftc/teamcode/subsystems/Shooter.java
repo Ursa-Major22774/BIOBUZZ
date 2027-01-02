@@ -10,10 +10,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 public class Shooter {
     //PIDF Adjustment Variables for tuning
 
-    public double kp = 0;
+    public double kp = 450;
     public double ki = 0;
     public double kd = 0;
-    public double kf = 0;
+    public double kf = 21.2;
     public String AdjVar = "kp";
     public double multiplier = .1;
     public double wait = 0;
