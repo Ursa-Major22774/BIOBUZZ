@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.teamcode.resources.PIDFController;
 
@@ -9,10 +10,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 public class Shooter {
     //PIDF Adjustment Variables for tuning
 
-    public double kp = 300;
+    public double kp = 0;
     public double ki = 0;
     public double kd = 0;
-    public double kf = 17.34;
+    public double kf = 0;
     public String AdjVar = "kp";
     public double multiplier = 1;
     public double wait = 0;
@@ -20,10 +21,10 @@ public class Shooter {
     //Testing variables
 
     //Shooting constants
-    //max velocity (tick) = 2080
+    //max velocity (tick) = 1120
     public static double TICKS_PER_REVOLUTION = 28;
-    public double TARGET_VELOCITY = 1664; //80% of maximum for low voltage functionality.
-    public static double IDLE_VELOCITY = 560; //~1/3 TARGET
+    public double TARGET_VELOCITY = 1008; //90% of maximum for low voltage functionality.
+    public static double IDLE_VELOCITY = 335; //~1/3 TARGET
 
     //Hardware
     private final DcMotorEx flyWheelMotor;

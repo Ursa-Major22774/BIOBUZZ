@@ -21,7 +21,7 @@ public abstract class Central extends OpMode {
     private Follower follower;
     private Turret turret;
 
-
+    //Control
     double TurningMult = 1;
     double turretPitch = 0;
     double turretYaw = 0;
@@ -36,12 +36,14 @@ public abstract class Central extends OpMode {
         shooter = new Shooter(hardwareMap);
         turret = new Turret(hardwareMap);
 
+        //telemetry.addData("Alliance:", super.alliance);
         telemetry.addData("Status", "Initialized");
         telemetry.update();
     }
 
     @Override
     public void start() {
+        turretYaw = 0;
         //arm.closeGate();
         //arm.zero();
     }

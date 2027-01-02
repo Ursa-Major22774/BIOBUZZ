@@ -11,10 +11,12 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import com.sun.tools.javac.tree.DCTree;
 
 public class Turret {
     //Turret
-    private final CRServo yawServo;
+    private final CRServo yawServoLeft;
+    private final CRServo yawServoRight;
     private final DcMotorEx yawEncoder;
     private final PIDController yawPID;
     private final double kS = 0.04;
@@ -39,9 +41,12 @@ public class Turret {
         yawEncoder = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         yawEncoder.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         yawEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        yawServo = hardwareMap.get(CRServo.class,"turretLeft");
-        yawServo.setDirection(DcMotorSimple.Direction.REVERSE);
-        yawServo.setPower(0);
+        yawServoLeft = hardwareMap.get(CRServo.class,"turretLeft");
+        yawServoLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        yawServoLeft.setPower(0);
+        yawServoRight = hardwareMap.get(CRServo.class, "turretRight");
+        yawServoRight.setDirection(DcMotorSimple.Direction.REVERSE);
+        yawServoRight.setPower(0);
 
         //: 0 = top, 0.77 = bottom.
         pitchServo = hardwareMap.get(Servo.class,"pitchServo");
@@ -83,9 +88,9 @@ public class Turret {
 
 
     public double checkTurretYaw(double targetYaw) { //wraps an angle around turret min/max, outputs another
-        if (targetYaw >= turretMaxDeg) {
+        if (targetYaw <= turretMaxDeg) {
             targetYaw = turretMinDeg+(targetYaw-turretMaxDeg);
-        } else if (targetYaw <= turretMinDeg) {
+        } else if (targetYaw >= turretMinDeg) {
             targetYaw = turretMaxDeg+(targetYaw-turretMinDeg);
         }
         return targetYaw;
@@ -95,7 +100,8 @@ public class Turret {
         double targetPos = targetYaw*ticksPerTurretDeg;
         double servoPower = yawPID.calculate(targetPos,(targetPos-yawEncoder.getCurrentPosition()));
         servoPower += kS*Math.signum(servoPower);
-        yawServo.setPower(servoPower);
+        yawServoLeft.setPower(servoPower);
+        yawServoRight.setPower(servoPower);
     }
 
     public void turretPitch(double targetPitch) {
