@@ -18,6 +18,8 @@ public abstract class Central extends OpMode {
     private Intake intake;
     private Transfer transfer;
     private Shooter shooter;
+    // TEMP B test: keep the motor off after release until RT or flush resumes normal control.
+    private boolean flywheelTest;
     private Follower follower;
     private Turret turret;
 
@@ -72,11 +74,23 @@ public abstract class Central extends OpMode {
             transfer.stop();
             telemetry.addData("Intake:", "Stopped");
         }
-        if (shooterTriggered) {
+        // TEMP B test: only B commands direct power. Restore velocity mode before RT or flush.
+        if (gamepad1.b && !gamepad1.dpad_down) {
+            flywheelTest = true;
+        } else if (flywheelTest && (shooterTriggered || flushingTriggered)) {
+            shooter.endFlywheelTest();
+            flywheelTest = false;
+        }
+        if (flywheelTest) {
+            TurningMult = 1;
+            shooter.testFlywheel(gamepad1.b && !gamepad1.dpad_down);
+            telemetry.addData("Flywheel test", gamepad1.b && !gamepad1.dpad_down ? "100% POWER" : "OFF");
+        } else if (shooterTriggered) {
             //open gate here
             TurningMult = 0.333;
             shooter.shoot();
-            transfer.transfer();
+            // Keep RT flywheel-only for tuning. LT still runs the intake and transfer.
+            // transfer.transfer();
             telemetry.addData("Shooter:", "Triggered");
         } else {
             //close gate here

@@ -15,7 +15,7 @@ public class Shooter {
     public double kd = 0;
     public double kf = 0;
     public String AdjVar = "kp";
-    public double multiplier = 1;
+    public double multiplier = .1;
     public double wait = 0;
 
     //Testing variables
@@ -23,7 +23,7 @@ public class Shooter {
     //Shooting constants
     //max velocity (tick) = 1120
     public static double TICKS_PER_REVOLUTION = 28;
-    public double TARGET_VELOCITY = 1008; //90% of maximum for low voltage functionality.
+    public double TARGET_VELOCITY = 1080; //90% of maximum for low voltage functionality.
     public static double IDLE_VELOCITY = 335; //~1/3 TARGET
 
     //Hardware
@@ -36,6 +36,21 @@ public class Shooter {
         flyWheelMotor.setPower(0);
         flyWheelMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
         flyWheelMotor.setVelocityPIDFCoefficients(kp, ki, kd, kf);
+    }
+
+    // TEMP B test: bypass velocity PIDF and cut power on release, even with idle configured.
+    public void testFlywheel(boolean held) {
+        if (flyWheelMotor.getMode() != DcMotorEx.RunMode.RUN_WITHOUT_ENCODER) {
+            flyWheelMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        }
+        // Apply full motor power only while the test button is held.
+        flyWheelMotor.setPower(held ? 1.0 : 0.0);
+    }
+
+    // TEMP B test: restore encoder control before the next velocity command.
+    public void endFlywheelTest() {
+        flyWheelMotor.setPower(0);
+        flyWheelMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
     }
 
     public void stop() { //despite the name, motors keep running at idle power.
